@@ -1,0 +1,80 @@
+"""Runtime configuration (Pydantic Settings, read from env / .env)."""
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # --- required infrastructure ---
+    DATABASE_URL: SecretStr  # Supabase Transaction Pooler URI (port 6543)
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # --- LLM / embeddings ---
+    GEMINI_API_KEY: SecretStr | None = None
+    OPENAI_API_KEY: SecretStr | None = None  # only if EMBEDDING_MODEL is text-embedding-3-small
+    FLASH_MODEL: str = "gemini-2.5-flash"
+    PRO_MODEL: str = "gemini-2.5-pro"
+    EMBEDDING_MODEL: str = "gemini-embedding-001"
+    EMBEDDING_DIM: int = 1536
+    # SQL type the embedding parameter is cast to. Production: halfvec.
+    EMBEDDING_SQL_TYPE: str = "extensions.halfvec"
+
+    # --- Amazon SP-API ---
+    SP_API_CLIENT_ID: SecretStr | None = None
+    SP_API_CLIENT_SECRET: SecretStr | None = None
+    SP_API_REFRESH_TOKEN: SecretStr | None = None
+    MARKETPLACE_ID: str = "ATVPDKIKX0DER"
+
+    # --- modes ---
+    # fixture: everything from app/fixtures, no network. live: real APIs.
+    LLM_MODE: Literal["live", "fixture"] = "fixture"
+    # sp_api: SP-API reports + public PDP fetch; public: public PDP only; fixture: files
+    INGEST_MODE: Literal["sp_api", "public", "fixture"] = "fixture"
+
+    # --- tenancy / API ---
+    TENANT_BRAND: str = "HippoToys"
+    API_TOKEN: SecretStr | None = None  # bearer token for mutating endpoints
+    ENVIRONMENT: Literal["development", "production"] = "development"
+    CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["https://app.rankmyasin.com"])
+
+    # --- pipeline tuning ---
+    INTENT_CACHE_TTL_S: int = 24 * 3600
+    TOP_SQP_QUERIES: int = 50
+    PROTECTED_KEYWORD_COUNT: int = 10
+    LLM_CONCURRENCY: int = 4
+    REWRITE_MAX_ATTEMPTS: int = 3
+    RANKFORMER_MODEL_PATH: str | None = None
+
+    # --- scheduler ---
+    BEAT_TIMEZONE: str = "Asia/Kolkata"
+    BEAT_HOUR: int = 8
+    BEAT_MINUTE: int = 0
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def _split_origins(cls, v):
+        if isinstance(v, str) and not v.strip().startswith("["):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @property
+    def sp_api_ready(self) -> bool:
+        return all([self.SP_API_CLIENT_ID, self.SP_API_CLIENT_SECRET, self.SP_API_REFRESH_TOKEN])
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()  # type: ignore[call-arg]
+    if s.LLM_MODE == "live" and not s.GEMINI_API_KEY:
+        raise RuntimeError("LLM_MODE=live requires GEMINI_API_KEY")
+    if s.INGEST_MODE == "sp_api" and not s.sp_api_ready:
+        raise RuntimeError("INGEST_MODE=sp_api requires SP_API_CLIENT_ID/SECRET/REFRESH_TOKEN")
+    if s.ENVIRONMENT == "production" and not s.API_TOKEN:
+        raise RuntimeError("ENVIRONMENT=production requires API_TOKEN")
+    return s

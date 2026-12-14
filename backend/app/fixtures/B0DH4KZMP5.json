@@ -1,0 +1,47 @@
+{
+  "_note": "FIXTURE DATA for smoke tests. Not the live Amazon listing. Contains deliberate lint issues so Layer 1B has something to flag.",
+  "pdp": {
+    "title": "HippoToys Flower Teether for Babies 3+ Months - Natural European Beechwood & Food-Grade Silicone Teething Toy, BPA Free Baby Teether Toy, Wooden Teether Ring, Best Baby Shower Gift!",
+    "bullets": [
+      "SOOTHES SORE GUMS: Relieves teething pain fast - the textured silicone petals massage sore gums and help with teething pain relief for babies 3 months and up.",
+      "NATURAL MATERIALS: Untreated European beechwood ring and 100% food-grade silicone flower petals. BPA free, phthalate free, lead free. Tested to ASTM F963 and CPSIA.",
+      "EASY TO GRIP: Lightweight 2.8 inch (7 cm) ring weighs 1.4 oz (40 g), sized for little hands to hold and bring to mouth during tummy time.",
+      "GENTLE RATTLE SOUND: Wooden beads inside the ring make a soft rattle sound that engages baby's senses and develops hand-eye coordination.",
+      "PERFECT GIFT: A beautiful teether baby gift for baby showers, newborn baby gift baskets and first birthdays - teether teether teether toy for teething babies."
+    ],
+    "description": "The HippoToys Flower Teether combines a smooth beechwood ring with soft silicone petals. Clean the silicone with warm soapy water; wipe the wood with a damp cloth and air dry. Do not soak or put in dishwasher. Always supervise your baby during use. Inspect before each use and discard at the first sign of damage.",
+    "backend_keywords": "teething ring wooden teether silicone teether infant chew toy montessori sensory toy newborn gift teether for babies 0-6 months sophie giraffe alternative",
+    "a_plus_text": "Designed in California. Each teether is made from sustainably sourced European beechwood finished without oils or varnish. Our silicone is free from BPA, PVC and phthalates.",
+    "raw_attributes": {"brand": "HippoToys", "color": "Pink", "item_weight": "40 g", "manufacturer_min_age_months": 3},
+    "price_usd": 12.99,
+    "coupon_pct": 10.0,
+    "star_rating": 4.6,
+    "review_count": 412,
+    "bsr_rank": 1843,
+    "bsr_category": "Baby Teether Toys"
+  },
+  "reviews_qa": [
+    {"source_type": "review", "external_id": "R-FX-001", "rating": 5, "title": "Our favorite teether", "body": "My 4 month old loves the silicone petals and can hold the wooden ring easily. Cute flower design.", "helpful_votes": 12, "verified_purchase": true, "posted_at": "2026-10-02"},
+    {"source_type": "review", "external_id": "R-FX-002", "rating": 2, "title": "Wood got rough", "body": "After a few weeks the wood became rough and fuzzy after washing. Wish the cleaning instructions were clearer.", "helpful_votes": 9, "verified_purchase": true, "posted_at": "2026-10-11"},
+    {"source_type": "review", "external_id": "R-FX-003", "rating": 3, "title": "Petals too big", "body": "The petals are a bit too big for my 3 month old to reach her back molars. Hard to get to the back gums.", "helpful_votes": 4, "verified_purchase": true, "posted_at": "2026-10-14"},
+    {"source_type": "review", "external_id": "R-FX-004", "rating": 5, "title": "Great gift", "body": "Bought as a baby shower gift, beautiful packaging and the mom loved it.", "helpful_votes": 3, "verified_purchase": true, "posted_at": "2026-10-20"},
+    {"source_type": "review", "external_id": "R-FX-005", "rating": 1, "title": "Silicone smell", "body": "Strong smell out of the box, had to wash it several times before the smell went away.", "helpful_votes": 6, "verified_purchase": true, "posted_at": "2026-10-22"},
+    {"source_type": "review", "external_id": "R-FX-006", "rating": 4, "title": "Rattle is quiet", "body": "Nice soft rattle sound, not annoying. Wood feels solid. Wish it came in more colors.", "helpful_votes": 2, "verified_purchase": true, "posted_at": "2026-11-01"},
+    {"source_type": "review", "external_id": "R-FX-007", "rating": 2, "title": "Mold worry", "body": "Water got trapped between the petal and the wood and I worry about mold. Can't tell how to dry it properly.", "helpful_votes": 11, "verified_purchase": true, "posted_at": "2026-11-05"},
+    {"source_type": "review", "external_id": "R-FX-008", "rating": 5, "title": "Easy grip", "body": "Light and easy to grip, perfect size for little hands. Uses it every day.", "helpful_votes": 5, "verified_purchase": true, "posted_at": "2026-11-09"},
+    {"source_type": "review", "external_id": "R-FX-009", "rating": 3, "title": "Can't freeze", "body": "I wanted to put it in the fridge or freezer for cold relief but it's not clear if that's allowed with the wood.", "helpful_votes": 7, "verified_purchase": false, "posted_at": "2026-11-15"},
+    {"source_type": "qa", "external_id": "Q-FX-001", "body": "Can I put this in the freezer?", "answer": "The silicone is fine chilled but we do not recommend freezing the wood.", "helpful_votes": 8, "posted_at": "2026-09-30"},
+    {"source_type": "qa", "external_id": "Q-FX-002", "body": "Is it dishwasher safe?", "answer": "No, please hand wash the silicone and wipe the wood.", "helpful_votes": 5, "posted_at": "2026-10-03"},
+    {"source_type": "qa", "external_id": "Q-FX-003", "body": "Is the wood finished with any oil or wax?", "answer": "The beechwood is unfinished, no oils or varnish.", "helpful_votes": 4, "posted_at": "2026-10-18"},
+    {"source_type": "qa", "external_id": "Q-FX-004", "body": "What age is this good for?", "answer": "3 months and up.", "helpful_votes": 3, "posted_at": "2026-11-02"}
+  ],
+  "traffic_weekly": [
+    {"week_start_date": "2026-11-29", "sessions": 1840, "mobile_sessions": 1410, "browser_sessions": 430, "page_views": 2310, "buy_box_pct": 99.1, "units_ordered": 142, "unit_session_pct": 7.72, "ordered_product_sales": 1660.58},
+    {"week_start_date": "2026-12-06", "sessions": 2025, "mobile_sessions": 1560, "browser_sessions": 465, "page_views": 2540, "buy_box_pct": 98.7, "units_ordered": 161, "unit_session_pct": 7.95, "ordered_product_sales": 1882.09}
+  ],
+  "serp": [
+    {"search_query": "baby teether", "organic_rank": 38, "sponsored_rank": 6, "serp_median_price": 9.99, "top_competitors": [{"asin": "B0FIXCMP01", "price": 8.99}, {"asin": "B0FIXCMP02", "price": 11.49}]},
+    {"search_query": "wooden teether", "organic_rank": 9, "sponsored_rank": null, "serp_median_price": 11.99, "top_competitors": [{"asin": "B0FIXCMP03", "price": 10.99}]},
+    {"search_query": "silicone teether", "organic_rank": 51, "sponsored_rank": 12, "serp_median_price": 8.99, "top_competitors": [{"asin": "B0FIXCMP04", "price": 7.99}]}
+  ]
+}

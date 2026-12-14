@@ -1,0 +1,14 @@
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+SQLAlchemy[asyncio]==2.1.10
+psycopg[binary]==3.3.10
+celery[redis]==5.7.0
+redis==8.2.0
+httpx==0.29.0
+google-genai==3.9.0
+python-amazon-sp-api==2.1.50
+tenacity==9.1.4
+# optional: enables the LightGBM path in Layer 4A when RANKFORMER_MODEL_PATH is set
+# lightgbm==4.6.0

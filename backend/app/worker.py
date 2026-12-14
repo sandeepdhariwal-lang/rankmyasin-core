@@ -1,0 +1,80 @@
+"""Celery worker + beat schedule.
+
+  worker: celery -A app.worker worker --loglevel=INFO --concurrency=2
+  beat:   celery -A app.worker beat --loglevel=INFO      (run exactly ONE beat instance)
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from celery import Celery
+from celery.schedules import crontab
+from redis.asyncio import Redis
+
+from app.config import get_settings
+from app.db import fetch_all, make_engine
+from app.pipeline import run_full_asin_pipeline as _run_pipeline
+
+log = logging.getLogger(__name__)
+s = get_settings()
+
+celery_app = Celery("intentgraph", broker=s.REDIS_URL, backend=s.REDIS_URL)
+celery_app.conf.update(
+    task_serializer="json", result_serializer="json", accept_content=["json"],
+    task_acks_late=True, worker_prefetch_multiplier=1, task_reject_on_worker_lost=True,
+    task_time_limit=3600, task_soft_time_limit=3300, result_expires=7 * 24 * 3600,
+    broker_connection_retry_on_startup=True,
+    timezone=s.BEAT_TIMEZONE, enable_utc=True,
+    beat_schedule={
+        "weekly-delta-monday": {
+            "task": "intentgraph.run_weekly_delta_all",
+            "schedule": crontab(day_of_week="mon", hour=s.BEAT_HOUR, minute=s.BEAT_MINUTE),
+        },
+    },
+)
+app = celery_app  # `celery -A app.worker` finds this
+
+
+async def _run_one(asin_id: str, run_mode: str, triggered_by: str) -> dict:
+    engine = make_engine(null_pool=True)  # fresh per task: each task has its own event loop
+    redis = Redis.from_url(s.REDIS_URL)
+    lock = redis.lock(f"lock:asin:{asin_id}", timeout=3600, blocking=False)
+    try:
+        if not await lock.acquire():
+            return {"asin_id": asin_id, "status": "skipped_locked"}
+        return await _run_pipeline(engine, redis, asin_id, run_mode, triggered_by)
+    finally:
+        try:
+            if await lock.owned():
+                await lock.release()
+        finally:
+            await redis.aclose()
+            await engine.dispose()
+
+
+@celery_app.task(name="intentgraph.run_full_asin_pipeline", bind=True, max_retries=2,
+                 autoretry_for=(ConnectionError, TimeoutError), retry_backoff=60)
+def run_full_asin_pipeline(self, asin_id: str, run_mode: str = "phase2_weekly_delta", triggered_by: str = "api") -> dict:
+    return asyncio.run(_run_one(asin_id, run_mode, triggered_by))
+
+
+async def _monitored_asin_ids() -> list[str]:
+    engine = make_engine(null_pool=True)
+    try:
+        async with engine.begin() as conn:
+            rows = await fetch_all(conn, """SELECT a.asin_id FROM public.asins a JOIN public.tenants t USING (tenant_id)
+                                            WHERE t.brand_name = :b AND t.is_active AND a.is_monitored AND NOT a.is_competitor""",
+                                   b=s.TENANT_BRAND)
+        return [str(r["asin_id"]) for r in rows]
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(name="intentgraph.run_weekly_delta_all")
+def run_weekly_delta_all() -> list[str]:
+    ids = asyncio.run(_monitored_asin_ids())
+    for aid in ids:
+        run_full_asin_pipeline.delay(aid, "phase2_weekly_delta", "cron")
+    log.info("queued weekly delta for %d ASINs", len(ids))
+    return ids

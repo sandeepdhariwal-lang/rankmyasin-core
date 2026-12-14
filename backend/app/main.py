@@ -1,0 +1,165 @@
+"""FastAPI web service."""
+from __future__ import annotations
+
+import hmac
+import logging
+from contextlib import asynccontextmanager
+from typing import Literal
+from uuid import UUID
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from redis.asyncio import Redis
+from sqlalchemy import text
+
+from app.config import get_settings
+from app.db import fetch_all, fetch_one, make_engine
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+s = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.engine = make_engine()
+    app.state.redis = Redis.from_url(s.REDIS_URL)
+    async with app.state.engine.begin() as conn:
+        t = await fetch_one(conn, "SELECT tenant_id FROM public.tenants WHERE brand_name = :b", b=s.TENANT_BRAND)
+    if not t:
+        raise RuntimeError(f"tenant {s.TENANT_BRAND!r} not found; run sql/002_seed_hippotoys.sql")
+    app.state.tenant_id = t["tenant_id"]
+    yield
+    await app.state.redis.aclose()
+    await app.state.engine.dispose()
+
+
+app = FastAPI(title="IntentGraph AI (RankMyASIN)", version="1.0.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=s.CORS_ORIGINS, allow_credentials=True,
+                   allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+
+
+def require_token(authorization: str | None = Header(default=None)) -> None:
+    if not s.API_TOKEN:
+        return  # development only; get_settings() refuses production without a token
+    expected = f"Bearer {s.API_TOKEN.get_secret_value()}"
+    if not authorization or not hmac.compare_digest(authorization, expected):
+        raise HTTPException(401, "invalid or missing bearer token")
+
+
+async def _asin_row(asin: str) -> dict:
+    async with app.state.engine.begin() as conn:
+        row = await fetch_one(conn, "SELECT asin_id, asin FROM public.asins WHERE tenant_id=:t AND asin=:a",
+                              t=app.state.tenant_id, a=asin.upper())
+    if not row:
+        raise HTTPException(404, f"ASIN {asin} is not registered for {s.TENANT_BRAND}")
+    return row
+
+
+@app.get("/health")
+async def health():
+    out = {"status": "ok", "db": False, "redis": False, "llm_mode": s.LLM_MODE, "ingest_mode": s.INGEST_MODE}
+    try:
+        async with app.state.engine.begin() as conn:
+            await conn.execute(text("SELECT 1"))
+        out["db"] = True
+    except Exception as e:  # noqa: BLE001
+        out["status"], out["db_error"] = "degraded", type(e).__name__
+    try:
+        out["redis"] = bool(await app.state.redis.ping())
+    except Exception as e:  # noqa: BLE001
+        out["status"], out["redis_error"] = "degraded", type(e).__name__
+    return out
+
+
+@app.get("/asins", dependencies=[Depends(require_token)])
+async def list_asins():
+    async with app.state.engine.begin() as conn:
+        return await fetch_all(conn, """
+            SELECT a.asin, a.asin_id, a.product_group, a.is_monitored,
+                   lr.status AS last_run_status, lr.started_at AS last_run_at,
+                   rp.overall_readiness, rp.created_at AS readiness_at
+            FROM public.asins a
+            LEFT JOIN LATERAL (SELECT status, started_at FROM public.pipeline_runs r
+                               WHERE r.asin_id = a.asin_id ORDER BY started_at DESC LIMIT 1) lr ON true
+            LEFT JOIN LATERAL (SELECT overall_readiness, created_at FROM public.rankformer_predictions p
+                               WHERE p.asin_id = a.asin_id ORDER BY created_at DESC LIMIT 1) rp ON true
+            WHERE a.tenant_id = :t ORDER BY a.asin""", t=app.state.tenant_id)
+
+
+@app.post("/runs/trigger/{asin}", status_code=202, dependencies=[Depends(require_token)])
+async def trigger_run(asin: str, run_mode: Literal["phase1_full_baseline", "phase2_weekly_delta"] =
+                      Query("phase2_weekly_delta")):
+    from app.worker import run_full_asin_pipeline
+    row = await _asin_row(asin)
+    task = run_full_asin_pipeline.delay(str(row["asin_id"]), run_mode, "api")
+    return {"task_id": task.id, "asin": row["asin"], "asin_id": str(row["asin_id"]), "run_mode": run_mode}
+
+
+@app.get("/runs/{run_id}", dependencies=[Depends(require_token)])
+async def get_run(run_id: UUID):
+    async with app.state.engine.begin() as conn:
+        run = await fetch_one(conn, "SELECT * FROM public.pipeline_runs WHERE run_id=:r AND tenant_id=:t",
+                              r=run_id, t=app.state.tenant_id)
+        if not run:
+            raise HTTPException(404, "run not found")
+        run["llm_calls"] = await fetch_all(conn, """SELECT sub_layer, model_name, count(*) calls,
+            sum(uncached_in_tokens) uncached_in, sum(cached_in_tokens) cached_in, sum(output_tokens) output,
+            sum(cost_usd) cost_usd FROM public.llm_call_logs WHERE run_id=:r GROUP BY 1,2 ORDER BY 1""", r=run_id)
+    return run
+
+
+AUDIT_TABLES = {
+    "lint": "SELECT rule_code, severity, field_name, passed, message, evidence_snippet FROM public.lexical_lint_results WHERE run_id=:r ORDER BY passed, rule_code",
+    "entities": "SELECT materials, dimensions_weight, age_guidance, safety_certs, functional_claims, acoustic_sensory FROM public.extracted_entities WHERE run_id=:r",
+    "review_friction": "SELECT cluster_label, theme_type, sentiment, mention_count, share_pct, severity, representative_quotes, recommended_pdp_fix FROM public.review_friction_insights WHERE run_id=:r ORDER BY mention_count DESC",
+    "fapat": "SELECT attribute_type, attribute_value, converting_query_count, total_query_volume, avg_cart_add_lift, cooccurrence_score, present_in_pdp, example_queries FROM public.fapat_attribute_patterns WHERE run_id=:r ORDER BY avg_cart_add_lift DESC NULLS LAST",
+    "brand_graph": "SELECT e.edge_type, t.asin AS target_asin, e.shared_query_count, e.overlap_jaccard, e.shared_queries, e.recommendation FROM public.lsgt_brand_graph_edges e JOIN public.asins t ON t.asin_id=e.target_asin_id WHERE e.run_id=:r",
+    "esci": "SELECT search_query, esci_label, cosine_similarity, confidence, rationale FROM public.pecos_esci_scores WHERE run_id=:r ORDER BY esci_label, cosine_similarity DESC",
+    "cosmo": "SELECT relation_type, tail_entity, score, coverage, evidence_quote, recommended_fix FROM public.cosmo_relation_scores WHERE run_id=:r ORDER BY score",
+    "rufus": "SELECT question_rank, buyer_question, simulated_answer, answerable, grounding_score, evidence_quotes, missing_info FROM public.rufus_rag_simulations WHERE run_id=:r ORDER BY question_rank",
+    "readiness": "SELECT model_version, overall_readiness, component_scores, predicted_ctr_lift_pct, predicted_cvr_lift_pct FROM public.rankformer_predictions WHERE run_id=:r",
+    "rewrites": "SELECT rewrite_id, status, regression_check_ok, keyword_retention_pct, proposed_title, proposed_bullets, proposed_description, proposed_backend_keywords, protected_keywords, lint_violations, change_rationale FROM public.listing_rewrites WHERE run_id=:r",
+}
+
+
+@app.get("/asins/{asin}/audit-report", dependencies=[Depends(require_token)])
+async def audit_report(asin: str):
+    row = await _asin_row(asin)
+    async with app.state.engine.begin() as conn:
+        run = await fetch_one(conn, """SELECT run_id, run_mode, status, triggered_by, started_at, completed_at,
+                                              total_input_tokens, cached_input_tokens, total_output_tokens, total_cost_usd
+                                       FROM public.pipeline_runs WHERE asin_id=:a AND status='completed'
+                                       ORDER BY started_at DESC LIMIT 1""", a=row["asin_id"])
+        if not run:
+            raise HTTPException(404, f"no completed run for {asin} yet")
+        snap = await fetch_one(conn, """SELECT snapshot_id, source_type, content_hash, title, bullets, description,
+                                               price_usd, star_rating, review_count, captured_at
+                                        FROM public.pdp_snapshots WHERE asin_id=:a AND captured_at <= COALESCE(:c, now())
+                                        ORDER BY captured_at DESC LIMIT 1""", a=row["asin_id"], c=run["completed_at"])
+        report = {"asin": row["asin"], "run": run, "snapshot": snap}
+        for key, sql in AUDIT_TABLES.items():
+            report[key] = await fetch_all(conn, sql, r=run["run_id"])
+    report["readiness"] = report["readiness"][0] if report["readiness"] else None
+    report["entities"] = report["entities"][0] if report["entities"] else None
+    return report
+
+
+class ApproveBody(BaseModel):
+    approved_by: str = Field(min_length=2, max_length=120)
+
+
+@app.post("/rewrites/{rewrite_id}/approve", dependencies=[Depends(require_token)])
+async def approve_rewrite(rewrite_id: UUID, body: ApproveBody):
+    async with app.state.engine.begin() as conn:
+        rw = await fetch_one(conn, "SELECT status, regression_check_ok FROM public.listing_rewrites "
+                                   "WHERE rewrite_id=:r AND tenant_id=:t FOR UPDATE", r=rewrite_id, t=app.state.tenant_id)
+        if not rw:
+            raise HTTPException(404, "rewrite not found")
+        if not rw["regression_check_ok"]:
+            raise HTTPException(409, "rewrite failed the zero-regression check and cannot be approved")
+        if rw["status"] != "pending_review":
+            raise HTTPException(409, f"rewrite is already {rw['status']}")
+        return await fetch_one(conn, """UPDATE public.listing_rewrites SET status='approved', approved_by=:b, approved_at=now()
+                                        WHERE rewrite_id=:r RETURNING rewrite_id, status, approved_by, approved_at""",
+                               r=rewrite_id, b=body.approved_by)
