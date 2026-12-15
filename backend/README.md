@@ -76,3 +76,25 @@ RLS is enabled with no policies on every table, so only the backend's postgres/s
 - SQP shares are stored exactly as the SP-API report returns them. FAPAT compares them with each other, so units don't matter, but check a real report before showing them as percentages.
 - `ESCI` similarity thresholds (`SIM_THRESHOLDS` in layer 3) are starting values for gemini-embedding-001. Calibrate them on about 50 hand-labelled queries.
 - The public PDP fetcher is a fallback and Amazon often serves bot checks. Backend keywords aren't public, so for full fidelity pull them from the Listings Items API.
+
+
+## v3 (15 Dec 2026): free tier + upgraded checks
+
+**Free report for any ASIN** (official SP-API data, no page fetching):
+
+    POST /free/reports   {"asin": "B0DH4KZMP5", "keywords": "wooden teether"}   -> 202 {report_id}
+    GET  /free/reports/{report_id}                                              -> status + report JSON
+
+Sources: Catalog Items API 2022-04-01 (Product Listing role) and Product Pricing getItemOffersBatch
+(Pricing role; without it the report falls back to list price). Per-ASIN analyses and the target's
+question set are cached for FREE_CACHE_DAYS while the listing text is unchanged.
+
+**Check upgrades (both tiers):** 75-char title is an error (R01) and Item Highlights max 125 (R19);
+catalog-vs-copy cross-checks (age, material, size, care, brand spelling); negation-aware materials;
+COSMO depth cap (generic mentions <= 70, verbatim evidence); 18 product-specific Rufus questions with
+MUST/SHOULD and full/partial/none, checked against the model's own evidence; null-safe readiness
+(missing inputs drop out); lift shown only when every driver has data; Gemini 3 thinking_level
+instead of temperature (FLASH_THINKING=low, PRO_THINKING=medium).
+
+Migration: sql/004_v3_free_tier_and_checks.sql (additive). Smoke tests: scripts/smoke_test.py and
+scripts/free_smoke.py (fixture mode).

@@ -21,7 +21,7 @@ def test_hash_ignores_whitespace_but_not_content():
 
 def test_linter_has_18_rules_and_flags_medical():
     res = lint_pdp({**PDP, "bullets": ["SOOTHES SORE GUMS: relieves teething pain."] + PDP["bullets"][1:]})
-    assert len(res) == 18
+    assert len(res) == 19
     assert not next(r for r in res if r.rule_code == "R12_MEDICAL_CLAIM").passed
     assert next(r for r in res if r.rule_code == "R14_AGE_GRADE").passed
 

@@ -52,7 +52,8 @@ class LLMGateway:
     # ------------------------------------------------------------ generation
     async def generate_json(self, *, sub_layer: str, model: str, system: str, prompt: str,
                             schema: dict | None, fixture: Callable[[], Any],
-                            temperature: float = 0.2) -> Any:
+                            temperature: float | None = None, thinking: str | None = None,
+                            images: list[tuple[bytes, str]] | None = None) -> Any:
         if not self.live:
             out = fixture()
             await self.ledger.log_call(sub_layer, f"fixture/{model}", Usage(
@@ -61,18 +62,27 @@ class LLMGateway:
             return out
 
         from google.genai import types
+        extra: dict[str, Any] = {}
+        if model.startswith("gemini-3"):
+            # Gemini 3.x: keep temperature at default (Google guidance); control depth with thinking_level.
+            level = thinking or (self.s.PRO_THINKING if model == self.s.PRO_MODEL else self.s.FLASH_THINKING)
+            extra["thinking_config"] = types.ThinkingConfig(thinking_level=level.upper())
+        elif temperature is not None:
+            extra["temperature"] = temperature
         cfg = types.GenerateContentConfig(
-            system_instruction=system, temperature=temperature,
-            response_mime_type="application/json",
-            **({"response_json_schema": schema} if schema else {}),
+            system_instruction=system, response_mime_type="application/json",
+            **({"response_json_schema": schema} if schema else {}), **extra,
         )
+        contents: Any = prompt
+        if images:
+            contents = [types.Part.from_bytes(data=b, mime_type=mt) for b, mt in images] + [prompt]
         async with self.sem:
             t0 = time.perf_counter()
             async for attempt in AsyncRetrying(stop=stop_after_attempt(4), reraise=True,
                                                wait=wait_exponential_jitter(1, 20),
                                                retry=retry_if_exception(_retryable)):
                 with attempt:
-                    resp = await self._client.aio.models.generate_content(model=model, contents=prompt, config=cfg)
+                    resp = await self._client.aio.models.generate_content(model=model, contents=contents, config=cfg)
             latency = int((time.perf_counter() - t0) * 1000)
         um = resp.usage_metadata
         prompt_tok = (um.prompt_token_count or 0) if um else estimate_tokens(system + prompt)

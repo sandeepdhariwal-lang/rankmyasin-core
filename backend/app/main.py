@@ -118,15 +118,15 @@ async def get_run(run_id: UUID):
 
 AUDIT_TABLES = {
     "lint": "SELECT rule_code, severity, field_name, passed, message, evidence_snippet FROM public.lexical_lint_results WHERE run_id=:r ORDER BY passed, rule_code",
-    "entities": "SELECT materials, dimensions_weight, age_guidance, safety_certs, functional_claims, acoustic_sensory FROM public.extracted_entities WHERE run_id=:r",
+    "entities": "SELECT materials, excluded_materials, dimensions_weight, age_guidance, safety_certs, functional_claims, acoustic_sensory, catalog_conflicts FROM public.extracted_entities WHERE run_id=:r",
     "review_friction": "SELECT cluster_label, theme_type, sentiment, mention_count, share_pct, severity, representative_quotes, recommended_pdp_fix FROM public.review_friction_insights WHERE run_id=:r ORDER BY mention_count DESC",
     "fapat": "SELECT attribute_type, attribute_value, converting_query_count, total_query_volume, avg_cart_add_lift, cooccurrence_score, present_in_pdp, example_queries FROM public.fapat_attribute_patterns WHERE run_id=:r ORDER BY avg_cart_add_lift DESC NULLS LAST",
     "brand_graph": "SELECT e.edge_type, t.asin AS target_asin, e.shared_query_count, e.overlap_jaccard, e.shared_queries, e.recommendation FROM public.lsgt_brand_graph_edges e JOIN public.asins t ON t.asin_id=e.target_asin_id WHERE e.run_id=:r",
     "esci": "SELECT search_query, esci_label, cosine_similarity, confidence, rationale FROM public.pecos_esci_scores WHERE run_id=:r ORDER BY esci_label, cosine_similarity DESC",
-    "cosmo": "SELECT relation_type, tail_entity, score, coverage, evidence_quote, recommended_fix FROM public.cosmo_relation_scores WHERE run_id=:r ORDER BY score",
-    "rufus": "SELECT question_rank, buyer_question, simulated_answer, answerable, grounding_score, evidence_quotes, missing_info FROM public.rufus_rag_simulations WHERE run_id=:r ORDER BY question_rank",
-    "readiness": "SELECT model_version, overall_readiness, component_scores, predicted_ctr_lift_pct, predicted_cvr_lift_pct FROM public.rankformer_predictions WHERE run_id=:r",
-    "rewrites": "SELECT rewrite_id, status, regression_check_ok, keyword_retention_pct, proposed_title, proposed_bullets, proposed_description, proposed_backend_keywords, protected_keywords, lint_violations, change_rationale FROM public.listing_rewrites WHERE run_id=:r",
+    "cosmo": "SELECT relation_type, tail_entity, score, coverage, has_concrete_spec, evidence_quote, recommended_fix FROM public.cosmo_relation_scores WHERE run_id=:r ORDER BY score",
+    "rufus": "SELECT question_rank, priority, intent_category, buyer_question, simulated_answer, answer_status, answerable, grounding_score, evidence_quotes, missing_info FROM public.rufus_rag_simulations WHERE run_id=:r ORDER BY question_rank",
+    "readiness": "SELECT model_version, overall_readiness, component_scores, predicted_ctr_lift_pct, predicted_cvr_lift_pct, feature_vector FROM public.rankformer_predictions WHERE run_id=:r",
+    "rewrites": "SELECT rewrite_id, status, regression_check_ok, keyword_retention_pct, proposed_title, proposed_item_highlights, proposed_bullets, proposed_description, proposed_backend_keywords, protected_keywords, lint_violations, change_rationale FROM public.listing_rewrites WHERE run_id=:r",
 }
 
 
@@ -190,6 +190,36 @@ async def submit_listing(asin: str, body: ListingBody, trigger: bool = Query(Fal
         from app.worker import run_full_asin_pipeline
         out["task_id"] = run_full_asin_pipeline.delay(str(row["asin_id"]), "phase1_full_baseline", "api").id
     return out
+
+
+class FreeReportBody(BaseModel):
+    asin: str = Field(pattern=r"^[A-Za-z0-9]{10}$")
+    keywords: str | None = Field(default=None, max_length=120,
+                                 description="competitor search phrase; default: product words of the title")
+    marketplace_id: str = "ATVPDKIKX0DER"
+    requested_by: str | None = Field(default=None, max_length=120)
+
+
+@app.post("/free/reports", status_code=202, dependencies=[Depends(require_token)])
+async def create_free(body: FreeReportBody):
+    """Free-tier report for ANY ASIN (catalog data + top competitors). Runs on the worker; poll GET."""
+    from app.free_report import create_free_report
+    from app.worker import run_free_report_task
+    rid = await create_free_report(app.state.engine, app.state.tenant_id, body.asin.upper(), body.marketplace_id,
+                                   body.keywords, body.requested_by)
+    task = run_free_report_task.delay(rid)
+    return {"report_id": rid, "task_id": task.id, "status": "queued", "poll": f"/free/reports/{rid}"}
+
+
+@app.get("/free/reports/{report_id}", dependencies=[Depends(require_token)])
+async def get_free(report_id: UUID):
+    async with app.state.engine.begin() as conn:
+        row = await fetch_one(conn, """SELECT report_id, asin, marketplace_id, keywords, status, error, total_cost_usd,
+                                              created_at, completed_at, report FROM public.free_reports
+                                       WHERE report_id=:r AND tenant_id=:t""", r=report_id, t=app.state.tenant_id)
+    if not row:
+        raise HTTPException(404, "report not found")
+    return row
 
 
 @app.get("/catalog/probe", dependencies=[Depends(require_token)])

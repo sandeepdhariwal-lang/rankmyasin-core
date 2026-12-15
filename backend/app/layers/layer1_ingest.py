@@ -229,7 +229,9 @@ def parse_listing_item(item: dict, marketplace_id: str) -> dict[str, Any]:
             price = float(v)
             break
     keep = ("brand", "color", "material", "item_weight", "item_dimensions", "manufacturer_minimum_age",
-            "age_range_description", "target_audience_keyword", "safety_warning", "item_type_keyword")
+            "manufacturer_maximum_age", "age_range_description", "target_audience_keyword", "safety_warning",
+            "item_type_keyword", "care_instructions", "material_type_free", "item_package_weight",
+            "item_package_dimensions", "cpsia_cautionary_statement", "special_feature", "number_of_items")
     raw = {k: attrs[k] for k in keep if k in attrs}
     return {
         "title": title,

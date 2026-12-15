@@ -13,7 +13,7 @@ from pathlib import Path
 from app.context import RunContext
 from app.db import fetch_all, insert
 from app.layers.layer1_linter import ABSOLUTE_SAFETY, MEDICAL, PROMO, STOPWORDS, lint_pdp
-from app.prompts import (REWRITE_SCHEMA, REWRITE_SYSTEM, RUFUS_QUESTION_SYSTEM, RUFUS_SYSTEM)
+from app.prompts import REWRITE_SCHEMA, REWRITE_SYSTEM
 
 log = logging.getLogger(__name__)
 MODEL_VERSION_BASELINE = "baseline-linear-v1"
@@ -60,120 +60,100 @@ def fixture_rufus_answers(questions: list[str], pdp_text: str) -> dict:
     return {"answers": answers}
 
 
+QUESTION_LIKE = re.compile(r"^(how|can|is|are|does|do|what|which|will|should|why|when)\b|\?$", re.I)
+
+
 async def run_layer4b(ctx: RunContext) -> None:
-    pdp_text = ctx.pdp_text()
+    from app.analysis import rufus_answers, rufus_questions
     async with ctx.engine.begin() as conn:
         qa = await fetch_all(conn, "SELECT body FROM public.customer_reviews_qa WHERE asin_id=:a AND source_type='qa' "
                                    "ORDER BY helpful_votes DESC LIMIT 20", a=ctx.asin_id)
-    ctx_blob = json.dumps({"friction": [{k: c.get(k) for k in ("cluster_label", "theme_type", "mention_count")}
-                                        for c in ctx.friction],
-                           "customer_questions": [r["body"] for r in qa],
-                           "query_intents": list(ctx.intents.values())[:25]}, ensure_ascii=False)
-    qs = await ctx.llm.generate_json(sub_layer="4B", model=ctx.settings.FLASH_MODEL, system=RUFUS_QUESTION_SYSTEM,
-                                     prompt=ctx_blob, schema=None, fixture=lambda: fixture_rufus_questions(ctx))
-    questions = [q for q in qs.get("questions", []) if isinstance(q, str)][:8]
-    ans = await ctx.llm.generate_json(
-        sub_layer="4B", model=ctx.settings.FLASH_MODEL, system=RUFUS_SYSTEM,
-        prompt="PDP TEXT:\n<<<\n" + pdp_text + "\n>>>\nQUESTIONS:\n" + json.dumps(questions),
-        schema=None, fixture=lambda: fixture_rufus_answers(questions, pdp_text), temperature=0.0)
-    rows = []
-    for i, a in enumerate(ans.get("answers", [])[:8]):
-        quotes = [q for q in a.get("evidence_quotes", []) if isinstance(q, str)]
-        verified = [q for q in quotes if q in pdp_text]
-        grounding = (len(verified) / len(quotes)) if quotes else 0.0
-        answerable = bool(a.get("answerable")) and bool(verified)
-        rows.append({"run_id": ctx.run_id, "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id,
-                     "question_rank": i + 1, "buyer_question": a.get("buyer_question") or questions[i],
-                     "simulated_answer": a.get("simulated_answer"), "answerable": answerable,
-                     "grounding_score": round(grounding, 3), "evidence_quotes": verified,
-                     "missing_info": a.get("missing_info")})
+    friction = [f"{c['cluster_label']} ({c['theme_type']}, {c.get('mention_count')})" for c in ctx.friction]
+    query_qs = [r["search_query"] for r in ctx.sqp if QUESTION_LIKE.search(r["search_query"] or "")]
+    questions = await rufus_questions(ctx.llm, ctx.settings, ctx.pdp, ctx.facts or None, ctx.entities, friction,
+                                      [r["body"] for r in qa], query_qs, ctx.settings.RUFUS_QUESTION_COUNT)
+    rows = await rufus_answers(ctx.llm, ctx.settings, ctx.pdp, ctx.facts or None, questions)
     async with ctx.engine.begin() as conn:
         for r in rows:
-            await insert(conn, "rufus_rag_simulations", r)
+            await insert(conn, "rufus_rag_simulations", {
+                "run_id": ctx.run_id, "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id,
+                **{k: r[k] for k in ("question_rank", "buyer_question", "simulated_answer", "answerable",
+                                     "grounding_score", "evidence_quotes", "missing_info", "priority",
+                                     "answer_status", "intent_category")}})
     ctx.rufus = rows
     ctx.bump("rufus_rag_simulations", len(rows))
 
 
 # ===================================================================== 4A RankFormer
-WEIGHTS = {  # baseline linear model; sums to 1.0
-    "lint_compliance": 0.15, "entity_completeness": 0.10, "cosmo_coverage": 0.20, "esci_exact_share": 0.15,
-    "rufus_answerability": 0.15, "fapat_coverage": 0.10, "friction_health": 0.05, "sqp_click_efficiency": 0.10,
-}
+MODEL_VERSION_BASELINE = "baseline-nullsafe-v3"
 
 
-def build_features(ctx: RunContext) -> dict[str, float]:
-    errs = [l for l in ctx.lint if l["severity"] == "error"]
-    warns = [l for l in ctx.lint if l["severity"] == "warning"]
-    lint = 1 - (sum(not l["passed"] for l in errs) * 1.0 + sum(not l["passed"] for l in warns) * 0.4) / max(1, len(errs) + 0.4 * len(warns))
-    e = ctx.entities
-    ent = sum([bool(e.get("materials")), bool((e.get("dimensions_weight") or {}).get("diameter_cm") or
-               (e.get("dimensions_weight") or {}).get("length_cm")), bool((e.get("age_guidance") or {}).get("min_months") is not None),
-               bool(e.get("safety_certs")), bool(e.get("functional_claims")),
-               bool((e.get("acoustic_sensory") or {}).get("sound") or (e.get("acoustic_sensory") or {}).get("textures"))]) / 6
-    cosmo = (sum(float(r["score"]) for r in ctx.cosmo) / len(ctx.cosmo) / 100) if ctx.cosmo else 0.0
+def build_features(ctx: RunContext) -> dict[str, float | None]:
+    """Shared v3 features + paid-only SQP features. Missing inputs are None (dropped and renormalized)."""
+    from app.analysis import consistency_score, cosmo_score, entity_score, lint_score, rufus_coverage
     vol = {r["search_query"]: (r["query_volume"] or 0) for r in ctx.sqp}
-    tot = sum(vol.get(r["search_query"], 0) for r in ctx.esci) or 1
-    esci = sum(vol.get(r["search_query"], 0) for r in ctx.esci if r["esci_label"] == "E") / tot if ctx.esci else 0.0
-    rufus = (sum(r["answerable"] for r in ctx.rufus) / len(ctx.rufus)) if ctx.rufus else 0.0
+    tot = sum(vol.get(r["search_query"], 0) for r in ctx.esci)
+    esci = (sum(vol.get(r["search_query"], 0) for r in ctx.esci if r["esci_label"] == "E") / tot) if tot else None
     top = [f for f in ctx.fapat if (f.get("avg_cart_add_lift") or 0) > 0]
-    fapat = (sum(bool(f["present_in_pdp"]) for f in top) / len(top)) if top else 0.5
+    fapat = (sum(bool(f["present_in_pdp"]) for f in top) / len(top)) if top else None
     sev = {"low": 1, "medium": 2, "high": 3, "critical": 5}
     fr = [c for c in ctx.friction if c["theme_type"] == "friction"]
-    pain = sum(sev.get(c.get("severity"), 1) * (c.get("mention_count") or 1) for c in fr)
-    total_mentions = sum((c.get("mention_count") or 0) for c in ctx.friction) or 1
-    friction = max(0.0, 1 - pain / (3 * total_mentions))
+    total_mentions = sum((c.get("mention_count") or 0) for c in ctx.friction)
+    friction = (max(0.0, 1 - sum(sev.get(c.get("severity"), 1) * (c.get("mention_count") or 1) for c in fr)
+                    / (3 * total_mentions))) if total_mentions else None
     ratios = [float(r["click_share"]) / float(r["impression_share"]) for r in ctx.sqp
               if r.get("impression_share") and r.get("click_share") is not None and float(r["impression_share"]) > 0]
-    sqp = min(1.0, (sum(ratios) / len(ratios)) / 1.5) if ratios else 0.5
-    return {"lint_compliance": round(max(0, lint), 4), "entity_completeness": round(ent, 4),
-            "cosmo_coverage": round(cosmo, 4), "esci_exact_share": round(esci, 4),
-            "rufus_answerability": round(rufus, 4), "fapat_coverage": round(fapat, 4),
-            "friction_health": round(friction, 4), "sqp_click_efficiency": round(sqp, 4)}
+    sqp = min(1.0, (sum(ratios) / len(ratios)) / 1.5) if ratios else None
+    return {"lint_compliance": lint_score(ctx.lint), "entity_completeness": entity_score(ctx.entities),
+            "cosmo_coverage": cosmo_score(ctx.cosmo), "rufus_answerability": rufus_coverage(ctx.rufus),
+            "catalog_consistency": consistency_score(ctx.crosschecks) if ctx.facts else None,
+            "image_coverage": None,
+            "esci_exact_share": round(esci, 4) if esci is not None else None,
+            "fapat_coverage": round(fapat, 4) if fapat is not None else None,
+            "friction_health": round(friction, 4) if friction is not None else None,
+            "sqp_click_efficiency": round(sqp, 4) if sqp is not None else None}
 
 
-# Policy violations that can get a listing suppressed: each costs a flat 8 points.
-HARD_COMPLIANCE_RULES = {"R05_PROMOTIONAL_CLAIM", "R12_MEDICAL_CLAIM", "R13_ABSOLUTE_SAFETY",
-                         "R15_CHOKING_WARNING", "R17_COMPETITOR_BRAND"}
-COMPLIANCE_PENALTY = 8.0
-
-
-def compliance_penalty(lint: list[dict]) -> float:
-    return COMPLIANCE_PENALTY * sum(1 for l in lint if l["rule_code"] in HARD_COMPLIANCE_RULES and not l["passed"])
-
-
-def baseline_score(f: dict[str, float], penalty: float = 0.0) -> tuple[float, float, float]:
-    readiness = max(0.0, 100 * sum(WEIGHTS[k] * f[k] for k in WEIGHTS) - penalty)
-    gap = 100 - readiness
-    # Lift estimates: logistic in the gap, capped. CTR is driven by title-facing signals, CVR by PDP depth.
-    ctr_drivers = (1 - f["esci_exact_share"]) * 0.5 + (1 - f["lint_compliance"]) * 0.3 + (1 - f["cosmo_coverage"]) * 0.2
-    cvr_drivers = (1 - f["rufus_answerability"]) * 0.4 + (1 - f["friction_health"]) * 0.3 + (1 - f["fapat_coverage"]) * 0.3
-    ctr = 25 * (2 / (1 + math.exp(-gap / 25)) - 1) * ctr_drivers
-    cvr = 20 * (2 / (1 + math.exp(-gap / 25)) - 1) * cvr_drivers
-    return round(readiness, 2), round(ctr, 2), round(cvr, 2)
+def lift_estimates(f: dict[str, float | None], overall: float) -> tuple[float | None, float | None]:
+    """Uncalibrated estimate; only produced when every driver has real data (never from defaults)."""
+    ctr_keys, cvr_keys = ("esci_exact_share", "lint_compliance", "cosmo_coverage"), \
+        ("rufus_answerability", "friction_health", "fapat_coverage")
+    gap = 100 - overall
+    k = 2 / (1 + math.exp(-gap / 25)) - 1
+    ctr = cvr = None
+    if all(f.get(x) is not None for x in ctr_keys):
+        ctr = round(25 * k * ((1 - f["esci_exact_share"]) * 0.5 + (1 - f["lint_compliance"]) * 0.3
+                              + (1 - f["cosmo_coverage"]) * 0.2), 2)
+    if all(f.get(x) is not None for x in cvr_keys):
+        cvr = round(20 * k * ((1 - f["rufus_answerability"]) * 0.4 + (1 - f["friction_health"]) * 0.3
+                              + (1 - f["fapat_coverage"]) * 0.3), 2)
+    return ctr, cvr
 
 
 async def run_layer4a(ctx: RunContext) -> None:
+    from app.analysis import BASE_WEIGHTS, readiness
     f = build_features(ctx)
-    version = MODEL_VERSION_BASELINE
-    penalty = compliance_penalty(ctx.lint)
-    readiness, ctr, cvr = baseline_score(f, penalty)
+    r = readiness(f, ctx.lint)
+    overall, version = r["overall"], MODEL_VERSION_BASELINE
     path = ctx.settings.RANKFORMER_MODEL_PATH
     if path and Path(path).exists():
         try:
-            import lightgbm as lgb  # optional dependency
+            import lightgbm as lgb  # optional dependency, trained on outcome data
             booster = lgb.Booster(model_file=path)
-            readiness = float(max(0, min(100, booster.predict([[f[k] for k in WEIGHTS]])[0])))
+            overall = float(max(0, min(100, booster.predict([[f[k] if f[k] is not None else float("nan")
+                                                              for k in BASE_WEIGHTS]])[0])))
             version = f"lightgbm:{Path(path).name}"
-        except Exception:  # fall back to baseline, but say so
+        except Exception:
             log.exception("LightGBM model failed; using baseline")
+    ctr, cvr = lift_estimates(f, overall)
     async with ctx.engine.begin() as conn:
         await insert(conn, "rankformer_predictions", {
             "run_id": ctx.run_id, "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id, "model_version": version,
-            "overall_readiness": readiness,
-            "component_scores": {k: round(100 * v, 1) for k, v in f.items()},
+            "overall_readiness": overall, "component_scores": r["components"],
             "predicted_ctr_lift_pct": ctr, "predicted_cvr_lift_pct": cvr,
-            "feature_vector": {"features": f, "weights": WEIGHTS, "compliance_penalty": penalty}})
-    ctx.counts["overall_readiness"] = int(round(readiness))
+            "feature_vector": {"features": f, "weights_used": r["weights_used"], "missing_inputs": r["missing_inputs"],
+                               "compliance_penalty": r["penalty"], "lift_is_uncalibrated_estimate": True}})
+    ctx.counts["overall_readiness"] = int(round(overall))
     ctx.bump("rankformer_predictions", 1)
 
 
@@ -203,7 +183,8 @@ def protected_keywords(ctx: RunContext) -> list[dict]:
 
 
 def retention_check(rw: dict, protected: list[dict]) -> tuple[float, list[str]]:
-    text_ = " ".join([rw.get("title", ""), *rw.get("bullets", []), rw.get("backend_keywords", "")]).lower()
+    text_ = " ".join([rw.get("title", ""), rw.get("item_highlights") or "", *rw.get("bullets", []),
+                      rw.get("backend_keywords", "")]).lower()
     have = {_stem(w) for w in re.findall(r"[a-z]+", text_)}
     roots = sorted({_stem(r) for p in protected for r in p["roots"]})
     missing = [r for r in roots if r not in have]
@@ -241,7 +222,11 @@ def fixture_rewrite(pdp: dict, protected: list[dict], missing_hint: list[str], e
         seen[k] = seen.get(k, 0) + 1
         if k in STOPWORDS or seen[k] <= 2:
             words.append(w)
-    title = " ".join(words)[:200].rstrip(" ,-")
+    title = " ".join(words).rstrip(" ,-")
+    overflow = ""
+    if len(title) > 75:  # 75-char policy: cut at a word boundary, rest goes to Item Highlights
+        cut = title[:76].rsplit(" ", 1)[0].rstrip(" ,-&")
+        overflow, title = title[len(cut):].strip(" ,-&"), cut
     bullets = [clean(b)[:255] for b in pdp["bullets"]][:5]
     while len(bullets) < 5:
         bullets.append("CARE: Hand wash silicone with warm soapy water; wipe wood with a damp cloth and air dry.")
@@ -258,7 +243,8 @@ def fixture_rewrite(pdp: dict, protected: list[dict], missing_hint: list[str], e
     for w in sorted(backend_terms, key=lambda w: w not in roots):  # roots first
         if len((backend + " " + w).strip().encode()) < 249:
             backend = (backend + " " + w).strip()
-    return {"title": title, "bullets": bullets, "description": desc, "backend_keywords": backend,
+    return {"title": title, "item_highlights": overflow[:125].rsplit(" ", 1)[0] if len(overflow) > 125 else overflow,
+            "bullets": bullets, "description": desc, "backend_keywords": backend,
             "change_rationale": [
                 {"field": "title", "change": "removed promotional phrase and repeated words", "reason": "R03/R05"},
                 {"field": "bullets", "change": "replaced medical claims with functional language", "reason": "R12"},
@@ -276,7 +262,9 @@ async def run_layer4c(ctx: RunContext) -> None:
         return
     lint_fail = [l for l in ctx.lint if not l["passed"]]
     gaps = {"cosmo_low": [r for r in ctx.cosmo if float(r["score"]) < 70],
-            "rufus_unanswered": [r["missing_info"] for r in ctx.rufus if not r["answerable"]],
+            "rufus_unanswered": [{"q": r["buyer_question"], "priority": r.get("priority"), "missing": r["missing_info"]}
+                                 for r in ctx.rufus if r.get("answer_status", "none") != "full"],
+            "catalog_conflicts": ctx.crosschecks,
             "fapat_missing": [f for f in ctx.fapat if not f["present_in_pdp"]][:10],
             "friction_fixes": [c.get("recommended_pdp_fix") for c in ctx.friction if c.get("recommended_pdp_fix")]}
     missing: list[str] = []
@@ -287,15 +275,16 @@ async def run_layer4c(ctx: RunContext) -> None:
             "protected_keyword_roots": sorted({r for p in protected for r in p["roots"]}),
             "lint_failures": [{"rule": l["rule_code"], "message": l["message"], "evidence": l["evidence"]} for l in lint_fail],
             "gaps": gaps, "facts": ctx.entities,
+            "catalog_facts": ctx.facts,
             "previous_attempt_missing_roots": missing,
             "previous_attempt_lint_errors": prev_lint,
         }, ensure_ascii=False, default=str)
         rw = await ctx.llm.generate_json(sub_layer="4C", model=ctx.settings.PRO_MODEL, system=REWRITE_SYSTEM,
                                          prompt=prompt, schema=REWRITE_SCHEMA,
-                                         fixture=lambda m=list(missing): fixture_rewrite(ctx.pdp, protected, m, ctx.entities),
-                                         temperature=0.4)
+                                         fixture=lambda m=list(missing): fixture_rewrite(ctx.pdp, protected, m, ctx.entities))
         pct, missing = retention_check(rw, protected)
-        new_lint = lint_pdp({**ctx.pdp, **{k: rw.get(k) for k in ("title", "bullets", "description", "backend_keywords")}})
+        new_lint = lint_pdp({**ctx.pdp, **{k: rw.get(k) for k in ("title", "item_highlights", "bullets",
+                                                                     "description", "backend_keywords")}})
         lint_errors = [{"rule": l.rule_code, "message": l.message, "evidence": l.evidence}
                        for l in new_lint if not l.passed and l.severity == "error"]
         ok = pct == 100.0 and not lint_errors
@@ -305,6 +294,7 @@ async def run_layer4c(ctx: RunContext) -> None:
                 rid = await insert(conn, "listing_rewrites", {
                     "run_id": ctx.run_id, "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id,
                     "base_snapshot_id": ctx.snapshot_id, "proposed_title": rw["title"],
+                    "proposed_item_highlights": rw.get("item_highlights"),
                     "proposed_bullets": rw["bullets"], "proposed_description": rw.get("description"),
                     "proposed_backend_keywords": rw.get("backend_keywords"), "protected_keywords": protected,
                     "keyword_retention_pct": pct, "regression_check_ok": True,

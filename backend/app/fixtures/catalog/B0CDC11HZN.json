@@ -1,0 +1,191 @@
+{
+ "asin": "B0CDC11HZN",
+ "attributes": {
+  "item_name": [
+   {
+    "value": "OSTTRPO 12-Pcs Baby Teether Toys,Wooden Teethers for Babies - Wooden Animal Toys, Teething Rings, Toddler Chew Toys, Baby Teething Rings and Wooden Teether Set-Suitable for Children Over 36 Months",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "bullet_point": [
+   {
+    "value": "12 PIECES: Set of 12 wooden animal teethers and rings for babies.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "NATURAL WOOD: Made of natural beech wood, smooth and polished.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "EASY TO CLEAN: Wipe with a damp cloth; do not soak in water.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "SAFE: BPA free and no paint.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "GREAT GIFT: Perfect for baby shower gifts.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "brand": [
+   {
+    "value": "OSTTRPO",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material": [
+   {
+    "value": "Wood",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material_type_free": [
+   {
+    "value": "BPA Free",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "manufacturer_minimum_age": [
+   {
+    "value": 36,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "age_range_description": [
+   {
+    "value": "Toddler",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "list_price": [
+   {
+    "value": 12.99,
+    "currency": "USD",
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "cpsia_cautionary_statement": [
+   {
+    "value": "no_warning_applicable",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "product_description": [
+   {
+    "value": "Wooden teether set.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "item_dimensions": [
+   {
+    "length": {
+     "unit": "centimeters",
+     "value": 8
+    },
+    "width": {
+     "unit": "centimeters",
+     "value": 6
+    },
+    "height": {
+     "unit": "centimeters",
+     "value": 1
+    },
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "item_package_weight": [
+   {
+    "unit": "grams",
+    "value": 80,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ]
+ },
+ "summaries": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "brand": "OSTTRPO",
+   "itemName": "OSTTRPO 12-Pcs Baby Teether Toys,Wooden Teethers for Babies - Wooden Animal Toys, Teething Rings, Toddler Chew Toys, Baby Teething Rings and Wooden Teether Set-Suitable for Children Over 36 Months"
+  }
+ ],
+ "images": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "images": [
+    {
+     "variant": "MAIN",
+     "link": "https://example.invalid/B0CDC11HZN/MAIN.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT01",
+     "link": "https://example.invalid/B0CDC11HZN/PT01.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT02",
+     "link": "https://example.invalid/B0CDC11HZN/PT02.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT03",
+     "link": "https://example.invalid/B0CDC11HZN/PT03.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT04",
+     "link": "https://example.invalid/B0CDC11HZN/PT04.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT05",
+     "link": "https://example.invalid/B0CDC11HZN/PT05.jpg",
+     "width": 1500,
+     "height": 1500
+    }
+   ]
+  }
+ ],
+ "salesRanks": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "classificationRanks": [
+    {
+     "title": "Baby Teether Toys",
+     "rank": 583
+    }
+   ],
+   "displayGroupRanks": [
+    {
+     "title": "Baby",
+     "rank": 14575
+    }
+   ]
+  }
+ ],
+ "productTypes": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "productType": "TEETHER"
+  }
+ ]
+}

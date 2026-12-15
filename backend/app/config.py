@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     # Google retires model names for new accounts; set these in Railway to switch without a deploy.
     FLASH_MODEL: str = "gemini-3.5-flash-lite"   # high-volume extraction, intents, review mining, Rufus
     PRO_MODEL: str = "gemini-3.1-pro-preview"    # COSMO critic + constrained rewrite
+    # Gemini 3.x: Google advises leaving temperature at its default; speed/cost is set with thinking_level.
+    FLASH_THINKING: Literal["minimal", "low", "medium", "high"] = "low"
+    PRO_THINKING: Literal["minimal", "low", "medium", "high"] = "medium"
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIM: int = 1536
     # SQL type the embedding parameter is cast to. Production: halfvec.
@@ -55,6 +58,15 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_S: int = 360  # per Gemini request; 3.8 Flash has taken 4.5 min on the COSMO step
     REWRITE_MAX_ATTEMPTS: int = 3
     RANKFORMER_MODEL_PATH: str | None = None
+
+    # --- free tier (public catalog data, any ASIN) ---
+    ANALYZER_VERSION: str = "v3.0"          # bump when prompts/rules change; invalidates the analysis cache
+    FREE_CACHE_DAYS: int = 7                # reuse a per-ASIN analysis while the listing text is unchanged
+    FREE_COMPETITORS: int = 5
+    FREE_MAX_IMAGES: int = 7
+    TITLE_MAX_CHARS: int = 75               # Amazon title policy from 27 Jul 2026 (non-media)
+    ITEM_HIGHLIGHTS_MAX_CHARS: int = 125
+    RUFUS_QUESTION_COUNT: int = 18
 
     # --- scheduler ---
     BEAT_TIMEZONE: str = "Asia/Kolkata"

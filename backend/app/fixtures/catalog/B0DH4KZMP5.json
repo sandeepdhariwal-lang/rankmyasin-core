@@ -1,0 +1,243 @@
+{
+ "asin": "B0DH4KZMP5",
+ "attributes": {
+  "item_name": [
+   {
+    "value": "Wooden Teether for Babies | Beechwood Teething Toy | No Paint | HippoToys",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "bullet_point": [
+   {
+    "value": "NATURAL BEECHWOOD: Solid European beechwood flower teether with no paint, no plastic and no silicone, for babies 0-12 months.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "GENTLE RATTLE: A soft rattle sound from wooden beads keeps little hands busy and supports grasping practice.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "SAFETY TESTED: Tested to the ASTM F963 toy safety standard and CPSIA requirements by a third-party lab.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "MONTESSORI SENSORY TOY: Smooth petals and a ring shape for mouthing, grasping and sensory discovery.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "THOUGHTFUL GIFT: A natural baby shower or newborn gift for boys and girls.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "PLASTIC-FREE PARENTING: Made for families choosing Montessori, Waldorf and plastic-free toys.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "GRANDPARENT APPROVED: A classic wooden toy grandparents love to give.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "brand": [
+   {
+    "value": "HIPPO TOYS",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material": [
+   {
+    "value": "Beech Wood",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "Walnut Wood",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material_type_free": [
+   {
+    "value": "BPA Free",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "Paint Free",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "manufacturer_minimum_age": [
+   {
+    "value": 3,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "age_range_description": [
+   {
+    "value": "Baby 0 to 12 months",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "list_price": [
+   {
+    "value": 21.99,
+    "currency": "USD",
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "cpsia_cautionary_statement": [
+   {
+    "value": "no_warning_applicable",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "product_description": [
+   {
+    "value": "HippoToys wooden teether made from solid beechwood with a gentle rattle.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "item_dimensions": [
+   {
+    "length": {
+     "unit": "centimeters",
+     "value": 10
+    },
+    "width": {
+     "unit": "centimeters",
+     "value": 8
+    },
+    "height": {
+     "unit": "centimeters",
+     "value": 2
+    },
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "item_weight": [
+   {
+    "unit": "grams",
+    "value": 60,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "item_package_weight": [
+   {
+    "unit": "grams",
+    "value": 90,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "care_instructions": [
+   {
+    "value": "Wipe with a damp cloth and air dry. Do not soak.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ]
+ },
+ "summaries": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "brand": "HIPPO TOYS",
+   "itemName": "Wooden Teether for Babies | Beechwood Teething Toy | No Paint | HippoToys"
+  }
+ ],
+ "images": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "images": [
+    {
+     "variant": "MAIN",
+     "link": "https://example.invalid/B0DH4KZMP5/MAIN.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT01",
+     "link": "https://example.invalid/B0DH4KZMP5/PT01.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT02",
+     "link": "https://example.invalid/B0DH4KZMP5/PT02.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT03",
+     "link": "https://example.invalid/B0DH4KZMP5/PT03.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT04",
+     "link": "https://example.invalid/B0DH4KZMP5/PT04.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT05",
+     "link": "https://example.invalid/B0DH4KZMP5/PT05.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT06",
+     "link": "https://example.invalid/B0DH4KZMP5/PT06.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT07",
+     "link": "https://example.invalid/B0DH4KZMP5/PT07.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT08",
+     "link": "https://example.invalid/B0DH4KZMP5/PT08.jpg",
+     "width": 1500,
+     "height": 1500
+    }
+   ]
+  }
+ ],
+ "salesRanks": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "classificationRanks": [
+    {
+     "title": "Baby Teether Toys",
+     "rank": 612
+    }
+   ],
+   "displayGroupRanks": [
+    {
+     "title": "Baby",
+     "rank": 15300
+    }
+   ]
+  }
+ ],
+ "productTypes": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "productType": "TEETHER"
+  }
+ ]
+}

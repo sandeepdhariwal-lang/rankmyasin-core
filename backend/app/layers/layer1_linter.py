@@ -1,7 +1,7 @@
-"""Layer 1B: deterministic 18-rule listing linter (no LLM).
+"""Layer 1B: deterministic 19-rule listing linter (no LLM).
 
 Every rule writes one row per run (passed true/false), so a clean listing still
-leaves an auditable 18-row record. Rules target Amazon US listing policy and
+leaves an auditable 19-row record. Rules target Amazon US listing policy and
 baby/toy compliance (medical claims, age grading, choking warnings).
 """
 from __future__ import annotations
@@ -17,6 +17,21 @@ from app.db import insert
 STOPWORDS = set("""a an and are as at be by for from has have in is it its of on or so the to with your you
 our this that these those up out into over per can will baby babies""".split())
 
+TITLE_MAX_CHARS, HIGHLIGHTS_MAX_CHARS = 75, 125
+_RANGE = r"\d{1,2}\s*(?:-|–|—|to)\s*\d{1,2}"
+AGE_CHAIN = re.compile(rf"((?:{_RANGE}(?:\s*(?:,|/|&|and|or)?\s*))+)\s*months?", re.I)
+AGE_MIN = re.compile(r"(?:from|ages?)\s+(\d{1,2})\s*months?|(\d{1,2})\s*(?:\+|plus)\s*months?|"
+                     r"(\d{1,2})\s*months?\s*(?:and up|or older)|\bover\s+(\d{1,2})\s*months?", re.I)
+
+
+def age_minimums(text: str) -> set[int]:
+    """Minimum ages (months) stated in text. A chain like '0-6, 6-12 months' is one statement (min 0)."""
+    mins: set[int] = set()
+    for m in AGE_CHAIN.finditer(text or ""):
+        mins.add(min(int(a) for a in re.findall(r"(\d{1,2})\s*(?:-|–|—|to)", m.group(1))))
+    for m in AGE_MIN.finditer(text or ""):
+        mins.add(int(next(g for g in m.groups() if g)))
+    return mins
 RESTRICTED_TITLE_CHARS = set("!$?_{}^¬¦~#<>*")
 PROMO = re.compile(r"\b(best[\s-]?sell(?:er|ing)|#\s?1|number one|free shipping|on sale|sale|discount|"
                    r"limited time|hot item|top rated|best\b(?:\s+\w+){0,3}?\s+(?:gift|choice|quality|toy)s?|guarantee[d]?|cheap)\b", re.I)
@@ -66,14 +81,16 @@ def lint_pdp(pdp: dict) -> list[RuleResult]:
     desc = pdp.get("description") or ""
     backend = pdp.get("backend_keywords") or ""
     aplus = pdp.get("a_plus_text") or ""
-    visible = "\n".join([title, *bullets, desc, aplus])
+    highlights = pdp.get("item_highlights")
+    visible = "\n".join([title, highlights or "", *bullets, desc, aplus])
     everything = visible + "\n" + backend
     res: list[RuleResult] = []
     add = lambda *a: res.append(RuleResult(*a))  # noqa: E731
 
-    # R01 title length (Amazon: 200 chars max incl. spaces)
-    add("R01_TITLE_LENGTH", "error", "title", len(title) <= 200,
-        f"Title is {len(title)} characters (max 200).", title[190:] if len(title) > 200 else None)
+    # R01 title length: 75 chars incl. spaces for all non-media categories since 27 Jul 2026
+    add("R01_TITLE_LENGTH", "error", "title", len(title) <= TITLE_MAX_CHARS,
+        f"Title is {len(title)} characters (max {TITLE_MAX_CHARS} since 27 Jul 2026; longer titles are rejected "
+        "on edit and Item Highlights stay unavailable).", title[TITLE_MAX_CHARS:] if len(title) > TITLE_MAX_CHARS else None)
     # R02 restricted characters in title
     bad = sorted({c for c in title if c in RESTRICTED_TITLE_CHARS})
     add("R02_TITLE_SPECIAL_CHARS", "error", "title", not bad,
@@ -129,10 +146,7 @@ def lint_pdp(pdp: dict) -> list[RuleResult]:
         "Absolute safety claim found; state the tested standard instead." if ev else "No absolute safety claims.", ev)
     # R14 age grade present in title or first bullets, and not contradictory anywhere
     has_age = bool(AGE.search(title) or AGE.search(" ".join(bullets[:3])))
-    starts = set()
-    for m in re.finditer(r"(\d{1,2})\s*(?:-|–|—|to)\s*\d{1,2}\s*months?|(?:from|ages?)\s+(\d{1,2})\s*months?|"
-                         r"(\d{1,2})\s*(?:\+|plus)\s*months?|(\d{1,2})\s*months?\s*(?:and up|or older)", visible, re.I):
-        starts.add(int(next(g for g in m.groups() if g)))
+    starts = age_minimums(visible)
     conflict = len(starts) > 1
     add("R14_AGE_GRADE", "error", "title+bullets", has_age and not conflict,
         (f"Conflicting minimum ages in listing: {sorted(starts)} months. Use one age grade everywhere."
@@ -162,7 +176,18 @@ def lint_pdp(pdp: dict) -> list[RuleResult]:
     add("R18_HTML_URL_CONTACT", "error", "all", ev is None,
         "HTML, URL or contact details found." if ev else "No HTML, URLs or contact details.", ev)
 
-    assert len(res) == 18
+    # R19 Item Highlights: max 125 chars; only usable when the title is within 75
+    if highlights is None:
+        add("R19_ITEM_HIGHLIGHTS", "info", "item_highlights", True,
+            "Item Highlights not available in this data source; check Seller Central.", None)
+    else:
+        ok = len(highlights) <= HIGHLIGHTS_MAX_CHARS and len(title) <= TITLE_MAX_CHARS
+        add("R19_ITEM_HIGHLIGHTS", "error", "item_highlights", ok,
+            f"Item Highlights are {len(highlights)} characters (max {HIGHLIGHTS_MAX_CHARS})" +
+            ("" if len(title) <= TITLE_MAX_CHARS else "; the title is over 75, so Amazon won't show them") + ".",
+            highlights[HIGHLIGHTS_MAX_CHARS:] if len(highlights) > HIGHLIGHTS_MAX_CHARS else None)
+
+    assert len(res) == 19
     return res
 
 

@@ -1,0 +1,188 @@
+{
+ "asin": "B0F4QVW8PG",
+ "attributes": {
+  "item_name": [
+   {
+    "value": "Socub Baby Teething Toys for 0-6 6-12 Months, BPA-Free, Shifting Sand",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "bullet_point": [
+   {
+    "value": "FOOD-GRADE SILICONE: Soft BPA-free silicone teether for babies 0-6 and 6-12 months.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "EASY TO HOLD: Lightweight 1.8 oz design sized for small hands.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "EASY TO CLEAN: Dishwasher safe; can be boiled for sterilizing.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "SENSORY: Multiple textures for sensory play.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "GIFT: Great baby shower gift.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "brand": [
+   {
+    "value": "Socub",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material": [
+   {
+    "value": "Silicone",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material_type_free": [
+   {
+    "value": "BPA Free",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "manufacturer_minimum_age": [
+   {
+    "value": 0,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "age_range_description": [
+   {
+    "value": "Baby 0-12 months",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "list_price": [
+   {
+    "value": 8.99,
+    "currency": "USD",
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "cpsia_cautionary_statement": [
+   {
+    "value": "no_warning_applicable",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "product_description": [
+   {
+    "value": "Silicone teething toy.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "item_weight": [
+   {
+    "unit": "grams",
+    "value": 51,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "item_package_weight": [
+   {
+    "unit": "grams",
+    "value": 81,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "care_instructions": [
+   {
+    "value": "Dishwasher safe",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ]
+ },
+ "summaries": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "brand": "Socub",
+   "itemName": "Socub Baby Teething Toys for 0-6 6-12 Months, BPA-Free, Shifting Sand"
+  }
+ ],
+ "images": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "images": [
+    {
+     "variant": "MAIN",
+     "link": "https://example.invalid/B0F4QVW8PG/MAIN.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT01",
+     "link": "https://example.invalid/B0F4QVW8PG/PT01.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT02",
+     "link": "https://example.invalid/B0F4QVW8PG/PT02.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT03",
+     "link": "https://example.invalid/B0F4QVW8PG/PT03.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT04",
+     "link": "https://example.invalid/B0F4QVW8PG/PT04.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT05",
+     "link": "https://example.invalid/B0F4QVW8PG/PT05.jpg",
+     "width": 1500,
+     "height": 1500
+    }
+   ]
+  }
+ ],
+ "salesRanks": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "classificationRanks": [
+    {
+     "title": "Baby Teether Toys",
+     "rank": 249
+    }
+   ],
+   "displayGroupRanks": [
+    {
+     "title": "Baby",
+     "rank": 6225
+    }
+   ]
+  }
+ ],
+ "productTypes": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "productType": "TEETHER"
+  }
+ ]
+}

@@ -59,6 +59,20 @@ def run_full_asin_pipeline(self, asin_id: str, run_mode: str = "phase2_weekly_de
     return asyncio.run(_run_one(asin_id, run_mode, triggered_by))
 
 
+async def _run_free(report_id: str) -> dict:
+    from app.free_report import run_free_report
+    engine = make_engine(null_pool=True)
+    try:
+        return await run_free_report(engine, report_id)
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(name="intentgraph.run_free_report", soft_time_limit=1500, time_limit=1800)
+def run_free_report_task(report_id: str) -> dict:
+    return asyncio.run(_run_free(report_id))
+
+
 async def _monitored_asin_ids() -> list[str]:
     engine = make_engine(null_pool=True)
     try:

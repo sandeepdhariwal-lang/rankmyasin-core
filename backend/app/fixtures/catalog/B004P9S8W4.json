@@ -1,0 +1,174 @@
+{
+ "asin": "B004P9S8W4",
+ "attributes": {
+  "item_name": [
+   {
+    "value": "Maple Teether - Single - Made in USA",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "bullet_point": [
+   {
+    "value": "Solid hard maple",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "Made in USA",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "Unfinished wood",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "For teething babies",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   },
+   {
+    "value": "Single teether",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "brand": [
+   {
+    "value": "Maple Landmark",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material": [
+   {
+    "value": "Maple",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "material_type_free": [],
+  "manufacturer_minimum_age": [
+   {
+    "value": 0,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "age_range_description": [
+   {
+    "value": "Baby",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "list_price": [
+   {
+    "value": 9.99,
+    "currency": "USD",
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "cpsia_cautionary_statement": [
+   {
+    "value": "no_warning_applicable",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "product_description": [
+   {
+    "value": "A simple maple teether.",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ],
+  "item_dimensions": [
+   {
+    "length": {
+     "unit": "centimeters",
+     "value": 9
+    },
+    "width": {
+     "unit": "centimeters",
+     "value": 5
+    },
+    "height": {
+     "unit": "centimeters",
+     "value": 1
+    },
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "item_package_weight": [
+   {
+    "unit": "grams",
+    "value": 80,
+    "marketplace_id": "ATVPDKIKX0DER"
+   }
+  ],
+  "care_instructions": [
+   {
+    "value": "Wipe clean",
+    "marketplace_id": "ATVPDKIKX0DER",
+    "language_tag": "en_US"
+   }
+  ]
+ },
+ "summaries": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "brand": "Maple Landmark",
+   "itemName": "Maple Teether - Single - Made in USA"
+  }
+ ],
+ "images": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "images": [
+    {
+     "variant": "MAIN",
+     "link": "https://example.invalid/B004P9S8W4/MAIN.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT01",
+     "link": "https://example.invalid/B004P9S8W4/PT01.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "variant": "PT02",
+     "link": "https://example.invalid/B004P9S8W4/PT02.jpg",
+     "width": 1500,
+     "height": 1500
+    }
+   ]
+  }
+ ],
+ "salesRanks": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "classificationRanks": [
+    {
+     "title": "Baby Teether Toys",
+     "rank": 405
+    }
+   ],
+   "displayGroupRanks": [
+    {
+     "title": "Baby",
+     "rank": 10125
+    }
+   ]
+  }
+ ],
+ "productTypes": [
+  {
+   "marketplaceId": "ATVPDKIKX0DER",
+   "productType": "TEETHER"
+  }
+ ]
+}

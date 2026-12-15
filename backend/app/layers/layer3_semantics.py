@@ -169,27 +169,13 @@ def fixture_cosmo(pdp_text: str, pdp: dict) -> dict:
 
 
 async def run_layer3b(ctx: RunContext) -> None:
-    pdp_text = ctx.pdp_text()
+    from app.analysis import cosmo_critic
     top_queries = [r["search_query"] for r in sorted(ctx.sqp, key=lambda r: -(r["asin_purchases"] or 0))[:15]]
-    prompt = ("PDP TEXT:\n<<<\n" + pdp_text + "\n>>>\n\nTOP CONVERTING QUERIES:\n" + "\n".join(top_queries) +
-              "\n\nREVIEW FRICTION THEMES:\n" + "\n".join(f"- {c['cluster_label']} ({c['theme_type']})" for c in ctx.friction))
-    data = await ctx.llm.generate_json(sub_layer="3B", model=ctx.settings.PRO_MODEL, system=COSMO_SYSTEM,
-                                       prompt=prompt, schema=COSMO_SCHEMA,
-                                       fixture=lambda: fixture_cosmo(pdp_text, ctx.pdp), temperature=0.0)
-    valid = {r for r, _ in COSMO_RELATIONS}
-    rows = []
-    for r in data.get("relations", []):
-        if r.get("relation_type") not in valid:
-            continue
-        quote, cov, score = r.get("evidence_quote"), r.get("coverage", "missing"), float(r.get("score", 0))
-        if quote and quote not in pdp_text:  # enforce verbatim evidence
-            quote, cov, score = None, "implicit" if cov == "explicit" else cov, min(score, 40.0)
-        rows.append({"run_id": ctx.run_id, "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id,
-                     "relation_type": r["relation_type"], "tail_entity": r.get("tail_entity"),
-                     "score": max(0.0, min(100.0, score)), "coverage": cov, "evidence_quote": quote,
-                     "recommended_fix": r.get("recommended_fix")})
+    friction = [f"{c['cluster_label']} ({c['theme_type']})" for c in ctx.friction]
+    rows = await cosmo_critic(ctx.llm, ctx.settings, ctx.pdp, ctx.facts or None, top_queries, friction)
     async with ctx.engine.begin() as conn:
         for row in rows:
-            await insert(conn, "cosmo_relation_scores", row)
+            await insert(conn, "cosmo_relation_scores", {"run_id": ctx.run_id, "tenant_id": ctx.tenant_id,
+                                                         "asin_id": ctx.asin_id, **row})
     ctx.cosmo = rows
     ctx.bump("cosmo_relation_scores", len(rows))

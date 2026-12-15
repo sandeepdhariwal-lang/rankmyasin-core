@@ -98,8 +98,9 @@ class Usage:
 
 
 class FinOpsLedger:
-    def __init__(self, engine: AsyncEngine, run_id: UUID, tenant_id: UUID):
+    def __init__(self, engine: AsyncEngine, run_id: UUID | None, tenant_id: UUID, free_report_id: UUID | None = None):
         self.engine, self.run_id, self.tenant_id = engine, run_id, tenant_id
+        self.free_report_id = free_report_id
         self.total_cost = 0.0
         self.calls = 0
 
@@ -107,7 +108,8 @@ class FinOpsLedger:
         cost = compute_cost_usd(model, usage.uncached_in, usage.cached_in, usage.output)
         async with self.engine.begin() as conn:
             await insert(conn, "llm_call_logs", {
-                "run_id": self.run_id, "tenant_id": self.tenant_id, "sub_layer": sub_layer[:4],
+                "run_id": self.run_id, "free_report_id": self.free_report_id,
+                "tenant_id": self.tenant_id, "sub_layer": sub_layer[:4],
                 "model_name": model, "uncached_in_tokens": usage.uncached_in,
                 "cached_in_tokens": usage.cached_in, "output_tokens": usage.output,
                 "cost_usd": cost, "latency_ms": usage.latency_ms,

@@ -39,12 +39,13 @@ class RunContext:
     cosmo: list[dict] = field(default_factory=list)
     rufus: list[dict] = field(default_factory=list)
     fapat: list[dict] = field(default_factory=list)
+    facts: dict[str, Any] = field(default_factory=dict)          # normalized catalog attributes
+    crosschecks: list[dict] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
 
     def pdp_text(self) -> str:
-        p = self.pdp
-        return "\n".join([p.get("title", ""), *p.get("bullets", []), p.get("description") or "",
-                          p.get("a_plus_text") or ""])
+        from app.analysis import pdp_text
+        return pdp_text(self.pdp)
 
     def bump(self, table: str, n: int) -> None:
         self.counts[table] = self.counts.get(table, 0) + n

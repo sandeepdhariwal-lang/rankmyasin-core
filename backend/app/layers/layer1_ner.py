@@ -11,7 +11,6 @@ import re
 from app.context import RunContext
 from app.db import insert
 from app.layers.layer1_linter import MEDICAL
-from app.prompts import NER_SCHEMA, NER_SYSTEM
 
 MATERIALS = [
     ("european beechwood", "European beechwood"), ("beechwood", "beechwood"), ("beech wood", "beechwood"),
@@ -63,11 +62,13 @@ def rule_extract(text: str, raw_attrs: dict | None = None) -> dict:
         v = next(g for g in m.groups() if g)
         mins.append((int(v), m.group(0).strip()))
     if ranges or mins:
-        lo = min([r[0] for r in ranges] + [x[0] for x in mins])
+        from app.layers.layer1_linter import age_minimums
+        chain_mins = age_minimums(text)
+        lo = min(chain_mins) if chain_mins else min([r[0] for r in ranges] + [x[0] for x in mins])
         hi = max([r[1] for r in ranges], default=None)
         raw = " | ".join([r[2] for r in ranges] + [x[1] for x in mins])
         # several different minimums in one listing is a compliance problem worth surfacing
-        conflict = len({r[0] for r in ranges} | {x[0] for x in mins}) > 1
+        conflict = len(chain_mins) > 1
         age = {"min_months": lo, "max_months": hi, "raw": raw[:200], "conflicting_age_statements": conflict}
     if age["min_months"] is None and raw_attrs and raw_attrs.get("manufacturer_min_age_months") is not None:
         age["min_months"] = int(raw_attrs["manufacturer_min_age_months"])
@@ -104,20 +105,24 @@ def _merge(llm: dict, rules: dict) -> dict:
     return out
 
 
+def facts_from_raw(raw: dict | None, marketplace_id: str) -> dict:
+    """Catalog facts from the Listings/Catalog attributes kept on the snapshot (same parser as the free tier)."""
+    from app.layers.catalog import parse_catalog_item
+    attrs = {k: v for k, v in (raw or {}).items() if isinstance(v, list)}
+    return parse_catalog_item({"attributes": attrs}, marketplace_id)["facts"] if attrs else {}
+
+
 async def run_layer1c(ctx: RunContext) -> None:
-    text = ctx.pdp_text()
-    rules = rule_extract(text, ctx.pdp.get("raw_attributes"))
-    prompt = "LISTING:\n" + json.dumps({k: ctx.pdp.get(k) for k in
-                                        ("title", "bullets", "description", "a_plus_text", "raw_attributes")},
-                                       ensure_ascii=False)
-    data = await ctx.llm.generate_json(sub_layer="1C", model=ctx.settings.FLASH_MODEL, system=NER_SYSTEM,
-                                       prompt=prompt, schema=NER_SCHEMA, fixture=lambda: rules)
-    ents = _merge(data, rules)
+    from app.analysis import catalog_crosschecks, extract_entities
+    facts = facts_from_raw(ctx.pdp.get("raw_attributes"), ctx.settings.MARKETPLACE_ID)
+    ents = await extract_entities(ctx.llm, ctx.settings, ctx.pdp, facts or None)
+    checks = catalog_crosschecks(ctx.pdp, facts or None, ents)
     async with ctx.engine.begin() as conn:
         await insert(conn, "extracted_entities", {
             "run_id": ctx.run_id, "snapshot_id": ctx.snapshot_id, "asin_id": ctx.asin_id,
             "materials": ents.get("materials", []), "dimensions_weight": ents.get("dimensions_weight", {}),
             "age_guidance": ents.get("age_guidance", {}), "safety_certs": ents.get("safety_certs", []),
-            "functional_claims": ents.get("functional_claims", []), "acoustic_sensory": ents.get("acoustic_sensory", {})})
-    ctx.entities = ents
+            "functional_claims": ents.get("functional_claims", []), "acoustic_sensory": ents.get("acoustic_sensory", {}),
+            "excluded_materials": ents.get("excluded_materials", []), "catalog_conflicts": checks})
+    ctx.entities, ctx.facts, ctx.crosschecks = ents, facts, checks
     ctx.bump("extracted_entities", 1)
