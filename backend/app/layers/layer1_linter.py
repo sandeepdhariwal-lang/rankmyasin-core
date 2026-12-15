@@ -127,10 +127,18 @@ def lint_pdp(pdp: dict) -> list[RuleResult]:
     ev = _first(ABSOLUTE_SAFETY, visible)
     add("R13_ABSOLUTE_SAFETY", "error", "title+bullets", ev is None,
         "Absolute safety claim found; state the tested standard instead." if ev else "No absolute safety claims.", ev)
-    # R14 age grade present in title or first bullets
+    # R14 age grade present in title or first bullets, and not contradictory anywhere
     has_age = bool(AGE.search(title) or AGE.search(" ".join(bullets[:3])))
-    add("R14_AGE_GRADE_MISSING", "error", "title+bullets", has_age,
-        "Age grade found in title/top bullets." if has_age else "No age grade in title or first 3 bullets.", None)
+    starts = set()
+    for m in re.finditer(r"(\d{1,2})\s*(?:-|–|—|to)\s*\d{1,2}\s*months?|(?:from|ages?)\s+(\d{1,2})\s*months?|"
+                         r"(\d{1,2})\s*(?:\+|plus)\s*months?|(\d{1,2})\s*months?\s*(?:and up|or older)", visible, re.I):
+        starts.add(int(next(g for g in m.groups() if g)))
+    conflict = len(starts) > 1
+    add("R14_AGE_GRADE", "error", "title+bullets", has_age and not conflict,
+        (f"Conflicting minimum ages in listing: {sorted(starts)} months. Use one age grade everywhere."
+         if conflict else "Age grade found in title/top bullets." if has_age
+         else "No age grade in title or first 3 bullets."),
+        ", ".join(f"{a} months" for a in sorted(starts)) or None)
     # R15 small parts -> CPSC choking hazard warning required
     sp = _first(SMALL_PARTS, everything)
     ok = (sp is None) or bool(CHOKING.search(everything))

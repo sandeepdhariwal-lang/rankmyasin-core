@@ -26,7 +26,7 @@ _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 def _retryable(exc: BaseException) -> bool:
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-    if isinstance(exc, (httpx.TransportError, asyncio.TimeoutError)):
+    if isinstance(exc, (httpx.TransportError, httpx.TimeoutException, asyncio.TimeoutError, TimeoutError)):
         return True
     return code in (408, 429, 500, 502, 503, 504)
 
@@ -39,7 +39,11 @@ class LLMGateway:
         self._client = None
         if self.s.LLM_MODE == "live":
             from google import genai
-            self._client = genai.Client(api_key=self.s.GEMINI_API_KEY.get_secret_value())
+            from google.genai import types
+            # Hard per-request timeout (ms) so a stalled response can't hang a run for an hour;
+            # timeouts are retried by the AsyncRetrying loops below.
+            self._client = genai.Client(api_key=self.s.GEMINI_API_KEY.get_secret_value(),
+                                        http_options=types.HttpOptions(timeout=self.s.LLM_TIMEOUT_S * 1000))
 
     @property
     def live(self) -> bool:

@@ -192,6 +192,18 @@ async def submit_listing(asin: str, body: ListingBody, trigger: bool = Query(Fal
     return out
 
 
+@app.get("/catalog/probe", dependencies=[Depends(require_token)])
+async def catalog_probe(asins: str = Query(..., description="comma-separated ASINs, max 10"),
+                        keywords: str | None = Query(None, description="optional: find top competitor ASINs"),
+                        limit: int = Query(5, ge=1, le=10)):
+    """Read-only test: what the Catalog Items API returns for ANY ASIN (free-tier data source)."""
+    if s.INGEST_MODE != "sp_api":
+        raise HTTPException(409, "catalog probe needs INGEST_MODE=sp_api")
+    lst = [a.strip().upper() for a in asins.split(",") if a.strip()][:10]
+    from app.layers.catalog_probe import CatalogProbe
+    return await CatalogProbe(s).run(lst, keywords, limit)
+
+
 class ApproveBody(BaseModel):
     approved_by: str = Field(min_length=2, max_length=120)
 

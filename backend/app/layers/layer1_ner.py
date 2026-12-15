@@ -54,10 +54,21 @@ def rule_extract(text: str, raw_attrs: dict | None = None) -> dict:
     elif m := re.search(r"(\d+(?:\.\d+)?)\s*oz", text, re.I):
         dims["weight_g"] = round(float(m.group(1)) * 28.35, 1)
     age = {"min_months": None, "max_months": None, "raw": None}
-    if m := re.search(r"(\d{1,2})\s*(?:\+|plus)?\s*months?\s*(?:\+|and up|or older)?", text, re.I):
-        age = {"min_months": int(m.group(1)), "max_months": None, "raw": m.group(0).strip()}
-    elif m := re.search(r"(\d{1,2})\s*-\s*(\d{1,2})\s*months", text, re.I):
-        age = {"min_months": int(m.group(1)), "max_months": int(m.group(2)), "raw": m.group(0)}
+    # Ranges first ("0-12 months", "0–12 months", "3 to 12 months"), so "12 months" is never read as a minimum.
+    ranges = [(int(a), int(b), m.group(0)) for m in re.finditer(
+        r"(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\s*months?", text, re.I) for a, b in [m.groups()]]
+    mins: list[tuple[int, str]] = []
+    for m in re.finditer(r"(?:(?:from|ages?)\s+(\d{1,2})\s*months?)|(?:(\d{1,2})\s*(?:\+|plus)\s*months?)|"
+                         r"(?:(\d{1,2})\s*months?\s*(?:\+|and up|or older))", text, re.I):
+        v = next(g for g in m.groups() if g)
+        mins.append((int(v), m.group(0).strip()))
+    if ranges or mins:
+        lo = min([r[0] for r in ranges] + [x[0] for x in mins])
+        hi = max([r[1] for r in ranges], default=None)
+        raw = " | ".join([r[2] for r in ranges] + [x[1] for x in mins])
+        # several different minimums in one listing is a compliance problem worth surfacing
+        conflict = len({r[0] for r in ranges} | {x[0] for x in mins}) > 1
+        age = {"min_months": lo, "max_months": hi, "raw": raw[:200], "conflicting_age_statements": conflict}
     if age["min_months"] is None and raw_attrs and raw_attrs.get("manufacturer_min_age_months") is not None:
         age["min_months"] = int(raw_attrs["manufacturer_min_age_months"])
     claims = []
@@ -84,8 +95,12 @@ def _merge(llm: dict, rules: dict) -> dict:
     out["materials"] = out.get("materials", []) + [m for m in rules["materials"] if m["name"].lower() not in have]
     have = {c["standard"].lower() for c in out.get("safety_certs", [])}
     out["safety_certs"] = out.get("safety_certs", []) + [c for c in rules["safety_certs"] if c["standard"].lower() not in have]
-    if not (out.get("age_guidance") or {}).get("min_months") and rules["age_guidance"]["min_months"] is not None:
-        out["age_guidance"] = rules["age_guidance"]
+    rule_age = rules["age_guidance"]
+    llm_age = out.get("age_guidance") or {}
+    if llm_age.get("min_months") is None and rule_age["min_months"] is not None:
+        out["age_guidance"] = rule_age
+    elif rule_age.get("conflicting_age_statements"):
+        out["age_guidance"] = {**llm_age, "conflicting_age_statements": True, "all_age_statements": rule_age["raw"]}
     return out
 
 

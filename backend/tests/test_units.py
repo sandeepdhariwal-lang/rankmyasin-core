@@ -23,7 +23,7 @@ def test_linter_has_18_rules_and_flags_medical():
     res = lint_pdp({**PDP, "bullets": ["SOOTHES SORE GUMS: relieves teething pain."] + PDP["bullets"][1:]})
     assert len(res) == 18
     assert not next(r for r in res if r.rule_code == "R12_MEDICAL_CLAIM").passed
-    assert next(r for r in res if r.rule_code == "R14_AGE_GRADE_MISSING").passed
+    assert next(r for r in res if r.rule_code == "R14_AGE_GRADE").passed
 
 
 def test_cost_tiers():
@@ -77,3 +77,13 @@ def test_pricing_override(monkeypatch):
     assert f.compute_cost_usd("gemini-3.8-flash", 1_000_000, 0, 1_000_000) == 2.4
     assert f.compute_cost_usd("gemini-3.1-pro-preview", 100_000, 0, 0) == 0.2
     assert f.compute_cost_usd("gemini-3.1-pro-preview", 1_000_000, 0, 0) == 4.0  # >200k tier
+
+
+def test_age_conflict_flagged():
+    from app.layers.layer1_linter import lint_pdp
+    from app.layers.layer1_ner import rule_extract
+    pdp = {**PDP, "bullets": ["SIZE: For babies 0–12 months.", "GRIP: Flower shape for babies from 3 months."] + PDP["bullets"][2:]}
+    r14 = next(r for r in lint_pdp(pdp) if r.rule_code == "R14_AGE_GRADE")
+    assert not r14.passed and "0, 3" in r14.message
+    a = rule_extract(" ".join(pdp["bullets"]))["age_guidance"]
+    assert a["min_months"] == 0 and a["max_months"] == 12 and a["conflicting_age_statements"]
