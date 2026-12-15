@@ -128,8 +128,8 @@ async def analyze_asin(engine: AsyncEngine, s, llm: LLMGateway, item: dict, ques
     return {**out, "cache_hit": False, "cost_usd": cost}
 
 
-def _bench_row(item: dict, an: dict, price: dict | None) -> dict:
-    rufus = an["rufus"]
+def _bench_row(item: dict, an: dict, price: dict | None, cat_q: set[str]) -> dict:
+    rufus = [r for r in an["rufus"] if r["buyer_question"] in cat_q]
     must = [r for r in rufus if r["priority"] == "MUST"]
     ranks = item["facts"].get("sales_ranks") or []
     return {
@@ -211,8 +211,12 @@ async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
     if not target["pdp"]["title"]:
         raise LookupError(f"{asin}: no catalog title in marketplace {mp}")
     kw = row["keywords"] or keywords_from_title(target["pdp"]["title"])
-    hits, own_hits = await find_competitors(client, kw, asin, target["facts"].get("product_type"),
-                                            s.FREE_COMPETITORS, own_brand=target["facts"].get("brand"))
+    if row.get("competitor_asins"):   # chosen by the requester (benchmarking), search skipped
+        hits = [{"asin": a} for a in row["competitor_asins"] if a != asin][:10]
+        own_hits = []
+    else:
+        hits, own_hits = await find_competitors(client, kw, asin, target["facts"].get("product_type"),
+                                                s.FREE_COMPETITORS, own_brand=target["facts"].get("brand"))
     comps = []
     for h in hits:
         try:
@@ -245,19 +249,28 @@ async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
                 "analysis": {"entities": t_ents, "questions": questions}},
                 on_conflict="ON CONFLICT (asin, marketplace_id, content_hash, analyzer_version, question_set_id) DO NOTHING")
     qsid = A.question_set_id(questions)
+    cat_qs = A.category_questions(questions)          # compared across listings
+    cat_id = A.question_set_id(cat_qs)
 
     t_an = await analyze_asin(engine, s, llm, target, questions, qsid, ents=t_ents)
-    c_ans = await asyncio.gather(*(analyze_asin(engine, s, llm, c, questions, qsid) for c in comps))
+    c_ans = await asyncio.gather(*(analyze_asin(engine, s, llm, c, cat_qs, cat_id) for c in comps))
 
     protected = market_vocabulary(target, comps)
     th, img = await asyncio.gather(
         A.title_and_highlights(llm, s, target["pdp"], target["facts"], protected, sub_layer="F4T"),
         A.image_review(llm, s, target["images"], target["facts"], sub_layer="FIMG"))
-    feats = {**t_an["features"], "image_coverage": A.image_score(img)}
+    img_checks = A.image_crosschecks(img, target["facts"])
+    if img is not None and any(c["code"] == "IMAGE_RESTRICTED_WORDING" for c in img_checks):
+        img["_restricted_text"] = True
+    t_an = {**t_an, "crosschecks": sorted(t_an["crosschecks"] + img_checks,
+                                          key=lambda x: {"critical": 0, "high": 1, "medium": 2, "info": 3}[x["severity"]])}
+    feats = {**t_an["features"], "catalog_consistency": A.consistency_score(t_an["crosschecks"]),
+             "image_coverage": A.image_score(img)}
     overall = A.readiness(feats, t_an["lint"])
 
-    bench = [_bench_row(target, t_an, prices.get(asin))] + \
-            [_bench_row(c, a, prices.get(c["asin"])) for c, a in zip(comps, c_ans)]
+    cq = {q["question"] for q in cat_qs}
+    bench = [_bench_row(target, t_an, prices.get(asin), cq)] + \
+            [_bench_row(c, a, prices.get(c["asin"]), cq) for c, a in zip(comps, c_ans)]
     comp_prices = [b["price"] for b in bench[1:] if b["price"]]
     tp = bench[0]["price"]
     price_pos = ({"target": tp, "median_competitors": statistics.median(comp_prices),
@@ -266,9 +279,10 @@ async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
     comp_scores = [b["listing_score"] for b in bench[1:]]
     # Questions competitors answer fully that the target doesn't: the most persuasive gap list.
     gap_vs_comp = []
-    for i, r in enumerate(t_an["rufus"]):
-        if r["answer_status"] != "full":
-            who = [c["asin"] for c, a in zip(comps, c_ans) if a["rufus"][i]["answer_status"] == "full"]
+    comp_status = [{r["buyer_question"]: r["answer_status"] for r in a["rufus"]} for a in c_ans]
+    for r in t_an["rufus"]:
+        if r["buyer_question"] in cq and r["answer_status"] != "full":
+            who = [c["asin"] for c, st in zip(comps, comp_status) if st.get(r["buyer_question"]) == "full"]
             if who:
                 gap_vs_comp.append({"question": r["buyer_question"], "priority": r["priority"],
                                     "your_status": r["answer_status"], "answered_fully_by": who})
@@ -290,7 +304,8 @@ async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
         "title_policy": {"current_len": len(target["pdp"]["title"]), "limit": A.TITLE_MAX,
                          "suggested": th, "protected_category_words": protected},
         "cosmo": t_an["cosmo"],
-        "rufus": {"questions": len(questions), "coverage_pct": round(100 * (A.rufus_coverage(t_an["rufus"]) or 0), 1),
+        "rufus": {"questions": len(questions), "category_questions": len(cat_qs),
+                  "coverage_pct": round(100 * (A.rufus_coverage(t_an["rufus"]) or 0), 1),
                   "answers": t_an["rufus"], "gaps_competitors_answer": gap_vs_comp},
         "images": img,
         "lint": [l for l in t_an["lint"] if not l["passed"]],
@@ -311,9 +326,11 @@ async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
 
 
 async def create_free_report(engine: AsyncEngine, tenant_id: UUID, asin: str, marketplace_id: str,
-                             keywords: str | None, requested_by: str | None) -> str:
+                             keywords: str | None, requested_by: str | None,
+                             competitor_asins: list[str] | None = None) -> str:
     async with engine.begin() as conn:
         rid = await insert(conn, "free_reports", {"tenant_id": tenant_id, "asin": asin, "marketplace_id": marketplace_id,
-                                                  "keywords": keywords, "requested_by": requested_by},
+                                                  "keywords": keywords, "requested_by": requested_by,
+                                                  "competitor_asins": competitor_asins or None},
                            returning="report_id")
     return str(rid)

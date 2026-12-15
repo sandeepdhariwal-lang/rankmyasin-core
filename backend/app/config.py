@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     RANKFORMER_MODEL_PATH: str | None = None
 
     # --- free tier (public catalog data, any ASIN) ---
-    ANALYZER_VERSION: str = "v3.0"          # bump when prompts/rules change; invalidates the analysis cache
+    ANALYZER_VERSION: str = "v3.1"          # bump when prompts/rules change; invalidates the analysis cache
     FREE_CACHE_DAYS: int = 7                # reuse a per-ASIN analysis while the listing text is unchanged
     FREE_COMPETITORS: int = 5
     FREE_MAX_IMAGES: int = 7

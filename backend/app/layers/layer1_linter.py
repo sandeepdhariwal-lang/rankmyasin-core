@@ -75,6 +75,15 @@ def _first(pattern: re.Pattern, s: str, pad: int = 40) -> str | None:
     return s[a:b]
 
 
+def _own_brand(pdp: dict) -> str:
+    """The listing's own brand (lowercase): a brand naming itself is not a competitor mention."""
+    b = pdp.get("brand")
+    if not b:
+        vals = (pdp.get("raw_attributes") or {}).get("brand") or []
+        b = next((v.get("value") for v in vals if isinstance(v, dict) and v.get("value")), None)
+    return str(b or "").strip().lower()
+
+
 def lint_pdp(pdp: dict) -> list[RuleResult]:
     title = pdp.get("title") or ""
     bullets: list[str] = list(pdp.get("bullets") or [])
@@ -168,7 +177,8 @@ def lint_pdp(pdp: dict) -> list[RuleResult]:
         ", ".join(stuffed) or None)
     # R17 competitor brand names (visible or backend)
     low = everything.lower()
-    comp = [b.strip() for b in COMPETITOR_BRANDS if b in low]
+    own = _own_brand(pdp)
+    comp = [b.strip() for b in COMPETITOR_BRANDS if b in low and not (own and (b in own or own in b))]
     add("R17_COMPETITOR_BRAND", "error", "all", not comp,
         f"Other brand names found: {', '.join(comp)}" if comp else "No competitor brand names.", ", ".join(comp) or None)
     # R18 HTML, URLs, emails, phone numbers

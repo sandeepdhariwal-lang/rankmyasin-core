@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 
 # ---------------------------------------------------------------- hashing
-HASH_FIELDS = ("title", "bullets", "description", "backend_keywords", "a_plus_text")
+HASH_FIELDS = ("title", "item_highlights", "bullets", "description", "backend_keywords", "a_plus_text")
 
 
 def _canon(s: str | None) -> str:
@@ -44,6 +44,7 @@ def content_hash(pdp: dict[str, Any]) -> str:
     Whitespace/entity differences don't change the hash; bullet order does."""
     parts = [
         _canon(pdp.get("title")),
+        *([_canon(pdp["item_highlights"])] if pdp.get("item_highlights") else []),
         "\x1e".join(_canon(b) for b in pdp.get("bullets") or []),
         _canon(pdp.get("description")),
         _canon(pdp.get("backend_keywords")),
@@ -231,7 +232,8 @@ def parse_listing_item(item: dict, marketplace_id: str) -> dict[str, Any]:
     keep = ("brand", "color", "material", "item_weight", "item_dimensions", "manufacturer_minimum_age",
             "manufacturer_maximum_age", "age_range_description", "target_audience_keyword", "safety_warning",
             "item_type_keyword", "care_instructions", "material_type_free", "item_package_weight",
-            "item_package_dimensions", "cpsia_cautionary_statement", "special_feature", "number_of_items")
+            "item_package_dimensions", "cpsia_cautionary_statement", "special_feature", "number_of_items",
+            "title_differentiation")
     raw = {k: attrs[k] for k in keep if k in attrs}
     return {
         "title": title,
@@ -239,6 +241,7 @@ def parse_listing_item(item: dict, marketplace_id: str) -> dict[str, Any]:
         "description": " ".join(_attr_values(attrs, "product_description", marketplace_id)) or None,
         "backend_keywords": " ".join(_attr_values(attrs, "generic_keyword", marketplace_id)) or None,
         "a_plus_text": None,  # A+ content needs the A+ Content API; not requested
+        "item_highlights": " ".join(_attr_values(attrs, "title_differentiation", marketplace_id)) or None,
         "raw_attributes": {"sku": item.get("sku"), "asin": summary.get("asin"),
                            "status": summary.get("status"), **raw},
         "price_usd": price,
@@ -342,7 +345,8 @@ async def run_layer1a(ctx: RunContext) -> bool:
         async with ctx.engine.begin() as conn:
             ctx.snapshot_id = await insert(conn, "pdp_snapshots", {
                 "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id, "source_type": source, "content_hash": h,
-                "title": pdp["title"], "bullets": list(pdp["bullets"]), "description": pdp.get("description"),
+                "title": pdp["title"], "item_highlights": pdp.get("item_highlights"),
+                "bullets": list(pdp["bullets"]), "description": pdp.get("description"),
                 "backend_keywords": pdp.get("backend_keywords"), "a_plus_text": pdp.get("a_plus_text"),
                 "raw_attributes": pdp.get("raw_attributes") or {}, "price_usd": pdp.get("price_usd"),
                 "coupon_pct": pdp.get("coupon_pct"), "star_rating": pdp.get("star_rating"),

@@ -164,8 +164,15 @@ Give each question a priority:
   safety standards, sterilizing/boiling/freezing if relevant).
 - "SHOULD": differentiators (exact size and weight, grip, sound level, durability, compatibility with
   clips/straps, gift packaging, wood care).
-Return {"questions": [{"question": str, "priority": "MUST"|"SHOULD", "intent_category": str}, ...]}
-with exactly N questions (N is given), distinct, ordered by expected shopper frequency."""
+Give each question a scope:
+- "category": a question any product of this product type must answer (age, materials, cleaning, safety
+  standards, size, choking risk). Phrase it so it applies to any product of the type: do not name this
+  product's material, shape or brand ("How do I clean it?", not "How do I clean this beechwood flower?").
+- "product": a question that only makes sense for this product's own design or materials.
+About 60% of the questions must be "category".
+Return {"questions": [{"question": str, "priority": "MUST"|"SHOULD", "scope": "category"|"product",
+"intent_category": str}, ...]} with exactly N questions (N is given), distinct, ordered by expected
+shopper frequency."""
 
 REWRITE_SYSTEM = """You rewrite an Amazon listing for a baby/toy product to improve search relevance and Rufus
 answerability with ZERO keyword regression. Hard rules:
@@ -194,7 +201,11 @@ Rules:
   to you in the title or highlights. No ! $ ? _ { } ^ ~ # < > *, no word more than twice, no promotional words.
 - Highlights: the next most important attributes (material, tested standards if stated, design, use).
 - No medical or absolute safety claims. Never invent facts: use only the listing text and catalog facts.
-- Use exactly one age grade; if the listing and catalog disagree, use the listing's and flag the conflict.
+- Write the brand exactly as given in BRAND (same spelling and capitalization), once.
+- Keep every REQUIRED word in the title or the highlights; prefer the title for the material word.
+- Use the AGE GRADE given; never take a different age from the catalog. If AGE_CONFLICT is true, still use
+  the given age grade and set age_conflict_flag true so the seller fixes the other statement.
+- Use the space: aim for 65-75 characters in the title and 100-125 in the highlights.
 Return {"title": str, "item_highlights": str, "kept_words": [str], "moved_to_highlights": [str],
 "dropped": [str], "age_conflict_flag": bool}."""
 

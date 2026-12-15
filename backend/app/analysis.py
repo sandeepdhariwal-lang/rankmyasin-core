@@ -163,6 +163,21 @@ def catalog_crosschecks(pdp: dict, facts: dict | None, ents: dict) -> list[dict]
 
 
 # ============================================================== COSMO (3B)
+CONCRETE = re.compile(r"\d|astm|cpsia|en\s?71|ukca|\bce\b|fsc|bpa|phthalate|lead[-\s]free|beech|walnut|maple|"
+                      r"cherry|bamboo|silicone|cotton|rubber|wood\b|hardwood|untreated|unfinished|unpainted|"
+                      r"no paint|no plastic|wipe|wash|rinse|air[-\s]dry|boil|steriliz|dishwasher|freez|fridge|"
+                      r"months?|newborn|rattle|beads?|ring|petal", re.I)
+
+
+def _has_concrete(quote: str, facts: dict | None) -> bool:
+    """A quote is concrete if it has a number, a named standard, a named material or a physical method."""
+    if CONCRETE.search(quote):
+        return True
+    mats = [m.lower().split()[0] for m in (facts or {}).get("materials") or [] if m]
+    return any(m and m in quote.lower() for m in mats)
+
+
+
 async def cosmo_critic(llm, s, pdp: dict, facts: dict | None, queries: list[str], friction: list[str],
                        sub_layer: str = "3B", model: str | None = None) -> list[dict]:
     from app.layers.layer3_semantics import fixture_cosmo
@@ -176,6 +191,7 @@ async def cosmo_critic(llm, s, pdp: dict, facts: dict | None, queries: list[str]
                                    fixture=lambda: fixture_cosmo(text, {"title": pdp.get("title") or "",
                                                                         "bullets": pdp.get("bullets") or []}))
     valid = {r for r, _ in COSMO_RELATIONS}
+    early = "\n".join([pdp.get("title") or "", pdp.get("item_highlights") or "", *(pdp.get("bullets") or [])[:2]])
     rows, seen = [], set()
     for r in data.get("relations", []):
         rel = r.get("relation_type")
@@ -188,6 +204,10 @@ async def cosmo_critic(llm, s, pdp: dict, facts: dict | None, queries: list[str]
             spec = bool(quote and re.search(r"\d|astm|cpsia|beech|walnut|maple|silicone|cotton", quote, re.I))
         if quote and quote not in text:  # evidence must be verbatim
             quote, cov, score, spec = None, ("implicit" if cov == "explicit" else cov), min(score, 45.0), False
+        if quote:
+            spec = bool(spec) and _has_concrete(quote, facts)   # the model's "concrete" claim is checked
+            if score >= 90 and quote not in early:              # 90+ needs title / highlights / bullets 1-2
+                score = 89.0
         if cov == "explicit" and not spec:
             score = min(score, 70.0)       # depth cap: generic mentions never exceed 70
         if cov == "implicit":
@@ -232,6 +252,10 @@ QUESTION_BANK_V3 = [  # (question, priority, intent, answer keywords) fixture + 
 ]
 
 
+def category_questions(questions: list[dict]) -> list[dict]:
+    return [q for q in questions if q.get("scope", "category") == "category"]
+
+
 def question_set_id(questions: list[dict]) -> str:
     return hashlib.sha256(json.dumps([q["question"] for q in questions]).encode()).hexdigest()[:16]
 
@@ -244,7 +268,10 @@ async def rufus_questions(llm, s, pdp: dict, facts: dict | None, ents: dict, fri
                                                                          "dimensions_weight", "acoustic_sensory")},
            "catalog_facts": facts_text(facts) if facts else None, "review_themes": friction[:20],
            "customer_questions": customer_qs[:20], "question_like_search_queries": query_qs[:20]}
-    fixture = {"questions": [{"question": q, "priority": p, "intent_category": i} for q, p, i, _ in QUESTION_BANK_V3[:n]]}
+    product_intents = {"values", "fit", "variant", "compatibility"}
+    fixture = {"questions": [{"question": q, "priority": p, "intent_category": i,
+                              "scope": "product" if i in product_intents else "category"}
+                             for q, p, i, _ in QUESTION_BANK_V3[:n]]}
     out = await llm.generate_json(sub_layer=sub_layer, model=s.FLASH_MODEL, system=RUFUS_QUESTION_SYSTEM,
                                   prompt=f"N = {n}\nCONTEXT:\n" + json.dumps(ctx, ensure_ascii=False, default=str),
                                   schema=None, fixture=lambda: fixture)
@@ -257,6 +284,7 @@ async def rufus_questions(llm, s, pdp: dict, facts: dict | None, ents: dict, fri
             continue
         seen.add(text_.lower())
         qs.append({"question": text_, "priority": "MUST" if q.get("priority") == "MUST" else "SHOULD",
+                   "scope": "product" if q.get("scope") == "product" else "category",
                    "intent_category": str(q.get("intent_category") or "other")[:40]})
     return qs[:n] or fixture["questions"]
 
@@ -303,6 +331,7 @@ async def rufus_answers(llm, s, pdp: dict, facts: dict | None, questions: list[d
             missing = missing or ("Stated only in catalog attributes; add it to the copy." if catalog_only
                                   else "No verifiable statement in the listing.")
         rows.append({"question_rank": i + 1, "buyer_question": q["question"], "priority": q["priority"],
+                     "scope": q.get("scope", "category"),
                      "intent_category": q["intent_category"], "simulated_answer": a.get("simulated_answer"),
                      "answer_status": status, "answerable": status == "full",
                      "grounding_score": round(len(verified) / len(quotes), 3) if quotes else 0.0,
@@ -321,42 +350,96 @@ def rufus_coverage(rows: list[dict]) -> float | None:
 
 
 # ============================================================== title + highlights
-def _title_ok(t: str) -> list[str]:
+def listing_age_grade(pdp: dict) -> tuple[str | None, bool]:
+    """The age grade as the listing states it (title first, then bullets in order), and whether the copy
+    states more than one minimum age."""
+    from app.layers.layer1_linter import AGE_CHAIN, AGE_MIN, age_minimums
+    grade = None
+    for chunk in [pdp.get("title") or "", *(pdp.get("bullets") or [])]:
+        m = AGE_CHAIN.search(chunk) or AGE_MIN.search(chunk)
+        if m:
+            grade = m.group(0).strip()
+            break
+    return grade, len(age_minimums(pdp_text(pdp))) > 1
+
+
+def required_title_words(pdp: dict, facts: dict | None, market_words: list[str]) -> list[str]:
+    """Market vocabulary + the material word(s) the current title already uses."""
+    title = (pdp.get("title") or "").lower()
+    mats = []
+    for m in (facts or {}).get("materials") or []:
+        w = m.lower().replace(" wood", "").strip()
+        for cand in (w + "wood", w):
+            if cand and cand in title:
+                mats.append(cand)
+                break
+    return sorted(set(market_words) | set(mats))
+
+
+def _title_problems(t: str, h: str, brand: str | None, required: list[str], age: str | None,
+                    orig_len: int) -> list[str]:
     probs = []
     if len(t) > TITLE_MAX:
-        probs.append(f"title is {len(t)} characters")
-    if PROMO.search(t) or MEDICAL.search(t) or ABSOLUTE_SAFETY.search(t):
-        probs.append("restricted wording in title")
+        probs.append(f"title is {len(t)} characters (max {TITLE_MAX})")
+    if len(h) > HIGHLIGHTS_MAX:
+        probs.append(f"highlights are {len(h)} characters (max {HIGHLIGHTS_MAX})")
+    if PROMO.search(t + " " + h) or MEDICAL.search(t + " " + h) or ABSOLUTE_SAFETY.search(t + " " + h):
+        probs.append("restricted wording")
     if re.search(r"[!$?_{}^~#<>*]", t):
         probs.append("restricted characters in title")
+    if brand and brand not in t:
+        probs.append(f"brand must appear exactly as '{brand}'")
+    both = (t + " " + h).lower()
+    miss = [w for w in required if w not in both]
+    if miss:
+        probs.append(f"missing required words: {miss}")
+    if age:
+        nums = re.findall(r"\d+", age)
+        if nums and not all(n in t for n in nums):
+            probs.append(f"title must state the age grade '{age}'")
+    if orig_len >= 60 and len(t) < 60:
+        probs.append(f"title uses only {len(t)} of {TITLE_MAX} characters")
     return probs
 
 
 async def title_and_highlights(llm, s, pdp: dict, facts: dict | None, protected: list[str],
                                sub_layer: str = "4C") -> dict:
     title = pdp.get("title") or ""
+    brand = (facts or {}).get("brand") or pdp.get("brand")
+    age, conflict = listing_age_grade(pdp)
+    required = required_title_words(pdp, facts, protected)
+
     def fixture():
-        parts = [p.strip() for p in re.split(r"\s*[|,–-]\s*", title) if p.strip()]
-        t = ""
+        parts = [p_.strip() for p_ in re.split(r"\s*[|,–-]\s*", title) if p_.strip()]
+        t = brand or ""
         for p_ in parts:
-            if len((t + ", " + p_).strip(", ")) <= TITLE_MAX:
-                t = (t + ", " + p_).strip(", ")
+            if brand and _norm(p_) == _norm(brand):
+                continue
+            if len((t + " " + p_).strip()) <= TITLE_MAX:
+                t = (t + " " + p_).strip()
+        if age and age not in t and len(t + ", " + age) <= TITLE_MAX:
+            t += ", " + age
         rest = [p_ for p_ in parts if p_ not in t]
-        return {"title": t or title[:TITLE_MAX], "item_highlights": ", ".join(rest)[:HIGHLIGHTS_MAX],
-                "kept_words": [], "moved_to_highlights": rest, "dropped": [], "age_conflict_flag": False}
+        return {"title": t, "item_highlights": ", ".join(rest)[:HIGHLIGHTS_MAX], "kept_words": required,
+                "moved_to_highlights": rest, "dropped": [], "age_conflict_flag": conflict}
+
     note: list[str] = []
     best = None
-    for _ in range(2):
+    for _ in range(3):
         out = await llm.generate_json(
             sub_layer=sub_layer, model=s.FLASH_MODEL, system=TITLE_HIGHLIGHTS_SYSTEM,
-            prompt=json.dumps({"listing": {k: pdp.get(k) for k in ("title", "bullets")},
+            prompt=json.dumps({"BRAND": brand, "REQUIRED": required, "AGE GRADE": age, "AGE_CONFLICT": conflict,
+                               "listing": {k: pdp.get(k) for k in ("title", "bullets")},
                                "catalog_facts": facts_text(facts) if facts else None,
-                               "protected_words": protected, "problems_with_previous_attempt": note},
-                              ensure_ascii=False), schema=None, fixture=fixture)
+                               "problems_with_previous_attempt": note}, ensure_ascii=False),
+            schema=None, fixture=fixture)
         t, h = str(out.get("title") or "").strip(), str(out.get("item_highlights") or "").strip()
-        note = _title_ok(t) + ([f"highlights are {len(h)} characters"] if len(h) > HIGHLIGHTS_MAX else [])
-        best = {**out, "title": t, "item_highlights": h, "title_len": len(t), "highlights_len": len(h),
-                "valid": not note, "problems": note}
+        note = _title_problems(t, h, brand, required, age, len(title))
+        cand = {**out, "title": t, "item_highlights": h, "title_len": len(t), "highlights_len": len(h),
+                "valid": not note, "problems": note, "age_grade_used": age, "age_conflict_flag": conflict,
+                "required_words": required, "brand": brand}
+        if best is None or len(note) < len(best["problems"]):
+            best = cand
         if not note:
             break
     return best or {}
@@ -398,6 +481,40 @@ async def image_review(llm, s, images: list[dict], facts: dict | None, sub_layer
     return out
 
 
+def image_crosschecks(rev: dict | None, facts: dict | None) -> list[dict]:
+    """Run the copy rules over text read from the images, and compare image figures with the catalog."""
+    if not rev:
+        return []
+    out = []
+    claims = [str(c) for c in rev.get("claims_in_images") or []]
+    for c in claims:
+        for name, rx in (("medical", MEDICAL), ("absolute safety", ABSOLUTE_SAFETY), ("promotional", PROMO)):
+            if rx.search(c):
+                out.append(_f("IMAGE_RESTRICTED_WORDING", "high", f"Image text uses {name} wording: '{c}'.", c,
+                              "Reword the image text; the copy rules apply to images too."))
+    blob = " ".join(claims)
+    w = (facts or {}).get("weight_g")
+    if w:
+        for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(g|grams?|oz|ounces?)\b", blob, re.I):
+            g = float(m.group(1)) * (28.3495 if m.group(2).lower().startswith("o") else 1)
+            if abs(g - w) / w > 0.10:
+                out.append(_f("IMAGE_WEIGHT_MISMATCH", "medium",
+                              f"An image states {m.group(0)} ({g:.0f} g) but the catalog says {w:.0f} g.",
+                              m.group(0), "Correct whichever figure is wrong so Rufus and shoppers see one weight."))
+                break
+    dims = [v for v in ((facts or {}).get("dimensions_cm") or {}).values() if v]
+    if dims:
+        for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(cm|mm|in(?:ch(?:es)?)?\b|\")", blob, re.I):
+            u = m.group(2).lower()
+            v = float(m.group(1)) * (0.1 if u == "mm" else 2.54 if u.startswith("in") or u == '"' else 1)
+            if min(abs(v - d) / d for d in dims) > 0.15:
+                out.append(_f("IMAGE_SIZE_MISMATCH", "medium",
+                              f"An image states {m.group(0)}, which matches none of the catalog dimensions {dims} cm.",
+                              m.group(0), "Align the image and catalog measurements."))
+                break
+    return out
+
+
 def image_score(rev: dict | None) -> float | None:
     if not rev:
         return None
@@ -405,7 +522,7 @@ def image_score(rev: dict | None) -> float | None:
     main = rev.get("main_image") or {}
     pts = sum(bool(v) for v in cov.values()) / max(1, len(cov))
     main_ok = 1.0 if main.get("white_background") and not main.get("text_or_badges_on_main") else 0.5
-    risky = 0.2 if rev.get("risky_image_claims") else 0.0
+    risky = 0.2 if (rev.get("risky_image_claims") or rev.get("_restricted_text")) else 0.0
     return round(max(0.0, 0.7 * pts + 0.3 * main_ok - risky), 4)
 
 

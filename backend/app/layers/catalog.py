@@ -126,7 +126,12 @@ def parse_catalog_item(payload: dict, marketplace_id: str) -> dict[str, Any]:
         "attribute_keys": sorted(attrs),
     }
     pdp = {"title": title, "bullets": bullets, "description": desc, "backend_keywords": None,
-           "a_plus_text": None, "item_highlights": None,
+           "brand": _first(attrs, "brand", mp) or summ.get("brand"),
+           "a_plus_text": None,
+           # Item Highlights: exposed as `title_differentiation` (present exactly on the listings ZonGuru
+           # reports as "Item Highlights in use"; confirm with the Product Type Definitions API).
+           "item_highlights": (str(_first(attrs, "title_differentiation", mp)).strip()
+                               if _first(attrs, "title_differentiation", mp) else None),
            "raw_attributes": {k: attrs[k] for k in ("brand", "material", "item_weight", "item_dimensions",
                                                      "manufacturer_minimum_age", "age_range_description",
                                                      "care_instructions", "material_type_free", "color")

@@ -101,3 +101,41 @@ def test_title_75_is_hard_error():
     assert not r["R01_TITLE_LENGTH"].passed and r["R01_TITLE_LENGTH"].severity == "error"
     r2 = {x.rule_code: x for x in lint_pdp({"title": "Short title", "item_highlights": "h" * 130, "bullets": []})}
     assert not r2["R19_ITEM_HIGHLIGHTS"].passed
+
+
+def test_own_brand_not_flagged_as_competitor():
+    r = {x.rule_code: x for x in lint_pdp({"title": "Sophie la girafe Teether", "bullets": [], "brand": "Sophie la girafe"})}
+    assert r["R17_COMPETITOR_BRAND"].passed
+    r = {x.rule_code: x for x in lint_pdp({"title": "Like Sophie la girafe", "bullets": [], "brand": "HippoToys"})}
+    assert not r["R17_COMPETITOR_BRAND"].passed
+
+
+def test_cosmo_unverified_concrete_and_placement():
+    pdp = {"title": "Teether", "bullets": ["a", "b", "Lovely gift for everyone.", "Tested to ASTM F963."]}
+    out = {"relations": [
+        {"relation_type": "used_for_event", "score": 95, "coverage": "explicit",
+         "evidence_quote": "Lovely gift for everyone.", "has_concrete_spec": True},
+        {"relation_type": "x_wants", "score": 95, "coverage": "explicit",
+         "evidence_quote": "Tested to ASTM F963.", "has_concrete_spec": True}]}
+    rows = {r["relation_type"]: r for r in asyncio.run(A.cosmo_critic(FakeLLM(out), S, pdp, None, [], []))}
+    assert rows["used_for_event"]["score"] == 70 and not rows["used_for_event"]["has_concrete_spec"]
+    assert rows["x_wants"]["score"] == 89  # concrete but late (bullet 4)
+
+
+def test_image_text_checks():
+    rev = {"claims_in_images": ["Firm Hardwood Relief", "8 cm / 3.15 in", "50 g / 1.75 oz"]}
+    codes = [c["code"] for c in A.image_crosschecks(rev, {"weight_g": 60, "dimensions_cm": {"length": 10, "width": 8}})]
+    assert "IMAGE_RESTRICTED_WORDING" in codes and "IMAGE_WEIGHT_MISMATCH" in codes
+    assert "IMAGE_SIZE_MISMATCH" not in codes
+
+
+def test_title_rules():
+    t = item("B0DH4KZMP5")
+    req = A.required_title_words(t["pdp"], t["facts"], ["teether"])
+    assert "beechwood" in req
+    age, conflict = A.listing_age_grade(t["pdp"])
+    assert age.lower().startswith("0-12") and not conflict  # fixture copy states one age; 3 is catalog-only
+    probs = A._title_problems("Hippo Toys Wooden Teether Toy Flower Shape 3-12 Months", "", "HIPPO TOYS",
+                              req, age, 73)
+    assert any("brand" in p for p in probs) and any("beechwood" in p for p in probs)
+    assert any("age grade" in p for p in probs) and any("characters" in p for p in probs)

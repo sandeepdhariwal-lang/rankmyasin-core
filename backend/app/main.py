@@ -197,6 +197,8 @@ class FreeReportBody(BaseModel):
     keywords: str | None = Field(default=None, max_length=120,
                                  description="competitor search phrase; default: product words of the title")
     marketplace_id: str = "ATVPDKIKX0DER"
+    competitor_asins: list[str] | None = Field(default=None, max_length=10,
+                                               description="optional: compare against these ASINs instead of searching")
     requested_by: str | None = Field(default=None, max_length=120)
 
 
@@ -206,7 +208,8 @@ async def create_free(body: FreeReportBody):
     from app.free_report import create_free_report
     from app.worker import run_free_report_task
     rid = await create_free_report(app.state.engine, app.state.tenant_id, body.asin.upper(), body.marketplace_id,
-                                   body.keywords, body.requested_by)
+                                   body.keywords, body.requested_by,
+                                   [a.strip().upper() for a in body.competitor_asins or [] if a.strip()])
     task = run_free_report_task.delay(rid)
     return {"report_id": rid, "task_id": task.id, "status": "queued", "poll": f"/free/reports/{rid}"}
 
