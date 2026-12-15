@@ -43,3 +43,27 @@ def test_db_url_and_week():
     assert normalize_db_url("postgres://u@h:6543/db").startswith("postgresql+psycopg://")
     from datetime import date
     assert last_full_week(date(2026, 12, 14)) == (date(2026, 12, 6), date(2026, 12, 12))
+
+
+def test_parse_listing_item():
+    from app.layers.layer1_ingest import parse_listing_item
+    m = "ATVPDKIKX0DER"
+    item = {
+        "sku": "HT-FLOWER-PINK",
+        "summaries": [{"marketplaceId": m, "asin": "B0DH4KZMP5", "itemName": "fallback", "status": ["BUYABLE", "DISCOVERABLE"]}],
+        "attributes": {
+            "item_name": [{"value": "HippoToys Flower Teether 3+ Months", "language_tag": "en_US", "marketplace_id": m}],
+            "bullet_point": [{"value": "Bullet one", "language_tag": "en_US", "marketplace_id": m},
+                             {"value": "Puce deux", "language_tag": "fr_CA", "marketplace_id": "A2EUQ1WTGCTBG2"},
+                             {"value": "Bullet two", "language_tag": "en_US", "marketplace_id": m}],
+            "product_description": [{"value": "Desc.", "language_tag": "en_US", "marketplace_id": m}],
+            "generic_keyword": [{"value": "teething ring", "language_tag": "en_US", "marketplace_id": m}],
+            "list_price": [{"value": 12.99, "currency": "USD", "marketplace_id": m}],
+            "color": [{"value": "Pink", "marketplace_id": m}],
+        },
+    }
+    p = parse_listing_item(item, m)
+    assert p["title"] == "HippoToys Flower Teether 3+ Months"
+    assert p["bullets"] == ["Bullet one", "Bullet two"]
+    assert p["backend_keywords"] == "teething ring" and p["price_usd"] == 12.99
+    assert p["raw_attributes"]["sku"] == "HT-FLOWER-PINK" and "color" in p["raw_attributes"]

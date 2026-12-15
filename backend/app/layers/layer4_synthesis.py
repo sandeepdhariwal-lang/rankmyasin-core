@@ -268,6 +268,12 @@ def fixture_rewrite(pdp: dict, protected: list[dict], missing_hint: list[str], e
 
 async def run_layer4c(ctx: RunContext) -> None:
     protected = protected_keywords(ctx)
+    if not protected:
+        # Without SQP data there is nothing to protect, so a "100% retention" check would pass
+        # trivially. Don't produce a rewrite that looks safe but isn't.
+        ctx.counts["rewrite_skipped_no_sqp"] = 1
+        log.warning("4C: no SQP data for %s; rewrite skipped (zero-regression check needs search terms)", ctx.asin)
+        return
     lint_fail = [l for l in ctx.lint if not l["passed"]]
     gaps = {"cosmo_low": [r for r in ctx.cosmo if float(r["score"]) < 70],
             "rufus_unanswered": [r["missing_info"] for r in ctx.rufus if not r["answerable"]],

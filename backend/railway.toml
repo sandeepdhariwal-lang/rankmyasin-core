@@ -1,7 +1,8 @@
 # One repo, three Railway services built from the same Dockerfile.
 # Create services "web", "worker" and "beat" from this repo and set SERVICE_ROLE on each
 # (web | worker | beat). Add the Railway Redis plugin and reference its URL as REDIS_URL.
-# Only the web service should have a public domain and this healthcheck.
+# Only the web service uses this file (it has the /health check).
+# worker and beat use railway.worker.toml instead.
 
 [build]
 builder = "DOCKERFILE"

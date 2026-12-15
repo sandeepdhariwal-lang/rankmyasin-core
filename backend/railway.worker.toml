@@ -1,0 +1,11 @@
+# Config for the "worker" and "beat" services (no HTTP server, so no healthcheck).
+# In each service: Settings > Config-as-code > Railway config file = /backend/railway.worker.toml
+# and set SERVICE_ROLE=worker (or beat) in Variables.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

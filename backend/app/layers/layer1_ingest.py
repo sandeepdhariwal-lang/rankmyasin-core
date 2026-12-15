@@ -1,11 +1,12 @@
 """Layer 1A: ingestion + SHA-256 hash-diff gate.
 
-Sources:
-  * SP-API reports (python-amazon-sp-api, run in threads since the SDK is sync):
-      GET_MERCHANT_LISTINGS_ALL_DATA, GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT,
-      GET_SALES_AND_TRAFFIC_REPORT (child-ASIN granularity, weekly)
-  * Public PDP fetch (fallback for listing copy the reports don't carry)
-  * Fixture files in app/fixtures (INGEST_MODE=fixture)
+Sources (all Amazon data comes from Amazon's own SP-API; nothing is scraped):
+  * INGEST_MODE=sp_api:
+      - listing copy: Listings Items API 2021-08-01 (searchListingsItems by ASIN, attributes)
+      - GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT (weekly, brand-wide)
+      - GET_SALES_AND_TRAFFIC_REPORT (child-ASIN granularity, weekly)
+  * INGEST_MODE=manual: listing copy your team submitted via POST /asins/{asin}/listing
+  * INGEST_MODE=fixture: files in app/fixtures (tests only)
 """
 from __future__ import annotations
 
@@ -74,6 +75,7 @@ class SPAPIClient:
         )
         self.marketplace = Marketplaces.US
         self.marketplace_id = settings.MARKETPLACE_ID
+        self.seller_id = settings.SP_API_SELLER_ID.get_secret_value()
 
     def _reports(self):
         from sp_api.api import ReportsV2
@@ -139,6 +141,24 @@ class SPAPIClient:
                                     {"dateGranularity": "WEEK", "asinGranularity": "CHILD"})
         return parse_sales_traffic(json.loads(raw), week[0])
 
+    def _listing_sync(self, asin: str) -> dict:
+        from sp_api.api import ListingsItems
+        api = ListingsItems(credentials=self.credentials, marketplace=self.marketplace, version="2021-08-01")
+        res = api.search_listings_items(self.seller_id, marketplaceIds=[self.marketplace_id],
+                                        identifiers=[asin], identifiersType="ASIN",
+                                        includedData=["summaries", "attributes"])
+        items = (res.payload or {}).get("items") or []
+        if not items:
+            raise LookupError(f"no listing found for ASIN {asin} under seller {self.seller_id[:4]}...")
+        # Several SKUs can point at one ASIN (e.g. FBA + FBM): prefer a buyable one.
+        def buyable(it):
+            return any("BUYABLE" in (sm.get("status") or []) for sm in it.get("summaries") or [])
+        return sorted(items, key=lambda it: not buyable(it))[0]
+
+    async def listing(self, asin: str) -> dict[str, Any]:
+        item = await asyncio.to_thread(self._listing_sync, asin)
+        return parse_listing_item(item, self.marketplace_id)
+
 
 def _amt(x: Any) -> float | None:
     if isinstance(x, dict):
@@ -181,49 +201,46 @@ def parse_sales_traffic(doc: dict, week_start: date) -> list[dict]:
     return rows
 
 
-# ---------------------------------------------------------------- public PDP fetch
-_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+# ---------------------------------------------------------------- Listings Items API
+def _attr_values(attrs: dict, name: str, marketplace_id: str) -> list[str]:
+    """Values of one listing attribute, preferring this marketplace and English."""
+    vals = attrs.get(name) or []
+    def ok(v):
+        return v.get("marketplace_id") in (None, marketplace_id) and \
+            str(v.get("language_tag") or "en_US").startswith("en")
+    picked = [v for v in vals if ok(v)] or vals
+    return [str(v["value"]).strip() for v in picked if v.get("value") not in (None, "")]
 
 
-def _strip_tags(s: str) -> str:
-    return _canon(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style).*?</\1>", " ", s)))
-
-
-def parse_public_pdp(page: str) -> dict[str, Any]:
-    def grab(pattern: str) -> str | None:
-        m = re.search(pattern, page, re.S | re.I)
-        return _strip_tags(m.group(1)) if m else None
-
-    if "validateCaptcha" in page or "Robot Check" in page:
-        raise RuntimeError("Amazon returned a bot check; public fetch unavailable for this request")
-    title = grab(r'id="productTitle"[^>]*>(.*?)</span>')
+def parse_listing_item(item: dict, marketplace_id: str) -> dict[str, Any]:
+    """Listings Items API item (includedData=summaries,attributes) -> PDP dict."""
+    attrs = item.get("attributes") or {}
+    summary = next((x for x in item.get("summaries") or [] if x.get("marketplaceId") == marketplace_id),
+                   (item.get("summaries") or [{}])[0])
+    title = (_attr_values(attrs, "item_name", marketplace_id) or [summary.get("itemName") or ""])[0]
     if not title:
-        raise RuntimeError("could not find productTitle on PDP")
-    bullets_block = re.search(r'id="feature-bullets".*?<ul[^>]*>(.*?)</ul>', page, re.S | re.I)
-    bullets = [b for b in (_strip_tags(x) for x in re.findall(r"<li[^>]*>(.*?)</li>", bullets_block.group(1), re.S))
-               if b] if bullets_block else []
-    rating = grab(r'id="acrPopover"[^>]*title="([\d.]+)')
-    reviews = grab(r'id="acrCustomerReviewText"[^>]*>([\d,]+)')
-    price = grab(r'class="a-offscreen">\$([\d.,]+)<')
+        raise RuntimeError(f"listing {item.get('sku')} has no title (item_name)")
+    price = None
+    for p in attrs.get("list_price") or attrs.get("purchasable_offer") or []:
+        v = p.get("value_with_tax") or p.get("value")
+        if v is None and p.get("our_price"):
+            v = (p["our_price"][0].get("schedule") or [{}])[0].get("value_with_tax")
+        if v is not None:
+            price = float(v)
+            break
+    keep = ("brand", "color", "material", "item_weight", "item_dimensions", "manufacturer_minimum_age",
+            "age_range_description", "target_audience_keyword", "safety_warning", "item_type_keyword")
+    raw = {k: attrs[k] for k in keep if k in attrs}
     return {
-        "title": title, "bullets": bullets,
-        "description": grab(r'id="productDescription"[^>]*>(.*?)</div>'),
-        "backend_keywords": None,  # not public; comes from Seller Central / listings API
-        "a_plus_text": grab(r'id="aplus"[^>]*>(.*?)<div id="aplus_feature_div_end'),
-        "raw_attributes": {},
-        "price_usd": float(price.replace(",", "")) if price else None,
-        "star_rating": float(rating) if rating else None,
-        "review_count": int(reviews.replace(",", "")) if reviews else None,
+        "title": title,
+        "bullets": _attr_values(attrs, "bullet_point", marketplace_id),
+        "description": " ".join(_attr_values(attrs, "product_description", marketplace_id)) or None,
+        "backend_keywords": " ".join(_attr_values(attrs, "generic_keyword", marketplace_id)) or None,
+        "a_plus_text": None,  # A+ content needs the A+ Content API; not requested
+        "raw_attributes": {"sku": item.get("sku"), "asin": summary.get("asin"),
+                           "status": summary.get("status"), **raw},
+        "price_usd": price,
     }
-
-
-async def fetch_public_pdp(asin: str) -> dict[str, Any]:
-    async with httpx.AsyncClient(timeout=30, follow_redirects=True,
-                                 headers={"User-Agent": _UA, "Accept-Language": "en-US,en;q=0.9"}) as http:
-        r = await http.get(f"https://www.amazon.com/dp/{asin}")
-        r.raise_for_status()
-        return parse_public_pdp(r.text)
 
 
 # ---------------------------------------------------------------- orchestration
@@ -273,42 +290,65 @@ async def _upsert_traffic(ctx: RunContext, rows: list[dict], asin_filter: str | 
     return n
 
 
+async def _latest_manual_snapshot(ctx: RunContext) -> dict | None:
+    async with ctx.engine.begin() as conn:
+        return await fetch_one(conn, """
+            SELECT s.*, EXISTS (SELECT 1 FROM public.lexical_lint_results l
+                                JOIN public.pipeline_runs r USING (run_id)
+                                WHERE l.snapshot_id = s.snapshot_id AND r.status = 'completed') AS already_analysed
+            FROM public.pdp_snapshots s
+            WHERE s.asin_id = :a AND s.source_type = 'manual'
+            ORDER BY s.captured_at DESC LIMIT 1""", a=ctx.asin_id)
+
+
 async def run_layer1a(ctx: RunContext) -> bool:
     """Returns False when the hash gate says the PDP is unchanged (run should stop)."""
     s = ctx.settings
     fixture = load_fixture(ctx.asin) if s.INGEST_MODE == "fixture" else None
 
-    # --- 1. PDP copy
-    if fixture:
-        pdp, source = dict(fixture["pdp"]), "fixture"
+    # --- 1-3 (manual): reuse the snapshot your team submitted; no new snapshot row
+    if s.INGEST_MODE == "manual":
+        snap = await _latest_manual_snapshot(ctx)
+        if not snap:
+            raise LookupError(f"no listing text submitted for {ctx.asin}; POST /asins/{ctx.asin}/listing first")
+        if ctx.run_mode == "phase2_weekly_delta" and snap["already_analysed"]:
+            log.info("hash gate: %s manual listing already analysed, skipping LLM layers", ctx.asin)
+            return False
+        ctx.snapshot_id = snap["snapshot_id"]
+        pdp = {k: snap[k] for k in ("title", "bullets", "description", "backend_keywords", "a_plus_text",
+                                     "raw_attributes", "price_usd")}
+        pdp["price_usd"] = float(pdp["price_usd"]) if pdp["price_usd"] is not None else None
+        ctx.pdp = pdp
     else:
-        pdp, source = await fetch_public_pdp(ctx.asin), "public_pdp"
-        if s.INGEST_MODE == "sp_api":
-            source = "sp_api+public_pdp"
-    pdp.setdefault("bullets", [])
-    h = content_hash(pdp)
+        # --- 1. PDP copy
+        if fixture:
+            pdp, source = dict(fixture["pdp"]), "fixture"
+        else:  # sp_api
+            pdp, source = await SPAPIClient(s).listing(ctx.asin), "sp_api_listings"
+        pdp.setdefault("bullets", [])
+        h = content_hash(pdp)
 
-    # --- 2. hash-diff gate
-    async with ctx.engine.begin() as conn:
-        prev = await fetch_one(conn, """SELECT snapshot_id, content_hash FROM public.pdp_snapshots
-                                        WHERE asin_id = :a ORDER BY captured_at DESC LIMIT 1""", a=ctx.asin_id)
-    if ctx.run_mode == "phase2_weekly_delta" and prev and prev["content_hash"] == h:
-        log.info("hash gate: %s unchanged (%s), skipping LLM layers", ctx.asin, h[:12])
-        return False
+        # --- 2. hash-diff gate
+        async with ctx.engine.begin() as conn:
+            prev = await fetch_one(conn, """SELECT snapshot_id, content_hash FROM public.pdp_snapshots
+                                            WHERE asin_id = :a ORDER BY captured_at DESC LIMIT 1""", a=ctx.asin_id)
+        if ctx.run_mode == "phase2_weekly_delta" and prev and prev["content_hash"] == h:
+            log.info("hash gate: %s unchanged (%s), skipping LLM layers", ctx.asin, h[:12])
+            return False
 
-    # --- 3. snapshot
-    async with ctx.engine.begin() as conn:
-        ctx.snapshot_id = await insert(conn, "pdp_snapshots", {
-            "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id, "source_type": source, "content_hash": h,
-            "title": pdp["title"], "bullets": list(pdp["bullets"]), "description": pdp.get("description"),
-            "backend_keywords": pdp.get("backend_keywords"), "a_plus_text": pdp.get("a_plus_text"),
-            "raw_attributes": pdp.get("raw_attributes") or {}, "price_usd": pdp.get("price_usd"),
-            "coupon_pct": pdp.get("coupon_pct"), "star_rating": pdp.get("star_rating"),
-            "review_count": pdp.get("review_count"), "bsr_rank": pdp.get("bsr_rank"),
-            "bsr_category": pdp.get("bsr_category"),
-        }, returning="snapshot_id")
-    ctx.pdp = pdp
-    ctx.bump("pdp_snapshots", 1)
+        # --- 3. snapshot
+        async with ctx.engine.begin() as conn:
+            ctx.snapshot_id = await insert(conn, "pdp_snapshots", {
+                "tenant_id": ctx.tenant_id, "asin_id": ctx.asin_id, "source_type": source, "content_hash": h,
+                "title": pdp["title"], "bullets": list(pdp["bullets"]), "description": pdp.get("description"),
+                "backend_keywords": pdp.get("backend_keywords"), "a_plus_text": pdp.get("a_plus_text"),
+                "raw_attributes": pdp.get("raw_attributes") or {}, "price_usd": pdp.get("price_usd"),
+                "coupon_pct": pdp.get("coupon_pct"), "star_rating": pdp.get("star_rating"),
+                "review_count": pdp.get("review_count"), "bsr_rank": pdp.get("bsr_rank"),
+                "bsr_category": pdp.get("bsr_category"),
+            }, returning="snapshot_id")
+        ctx.pdp = pdp
+        ctx.bump("pdp_snapshots", 1)
 
     # --- 4. SQP (brand-wide), traffic, SERP, reviews
     if fixture:
@@ -326,7 +366,7 @@ async def run_layer1a(ctx: RunContext) -> bool:
         await _upsert_sqp(ctx, await client.sqp_week(asins, week))
         await _upsert_traffic(ctx, await client.sales_traffic_week(week))
         serp, reviews = [], []
-    else:
+    else:  # manual: no Amazon data pulled; earlier SP-API rows (if any) are still used below
         serp, reviews = [], []
 
     async with ctx.engine.begin() as conn:

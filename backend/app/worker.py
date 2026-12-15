@@ -63,9 +63,12 @@ async def _monitored_asin_ids() -> list[str]:
     engine = make_engine(null_pool=True)
     try:
         async with engine.begin() as conn:
-            rows = await fetch_all(conn, """SELECT a.asin_id FROM public.asins a JOIN public.tenants t USING (tenant_id)
-                                            WHERE t.brand_name = :b AND t.is_active AND a.is_monitored AND NOT a.is_competitor""",
-                                   b=s.TENANT_BRAND)
+            # In manual mode only ASINs with submitted listing text can run; skip the rest quietly.
+            manual_only = ("AND EXISTS (SELECT 1 FROM public.pdp_snapshots p WHERE p.asin_id = a.asin_id "
+                           "AND p.source_type = 'manual')") if s.INGEST_MODE == "manual" else ""
+            rows = await fetch_all(conn, f"""SELECT a.asin_id FROM public.asins a JOIN public.tenants t USING (tenant_id)
+                                             WHERE t.brand_name = :b AND t.is_active AND a.is_monitored
+                                               AND NOT a.is_competitor {manual_only}""", b=s.TENANT_BRAND)
         return [str(r["asin_id"]) for r in rows]
     finally:
         await engine.dispose()

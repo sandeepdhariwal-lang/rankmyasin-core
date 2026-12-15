@@ -29,13 +29,16 @@ class Settings(BaseSettings):
     SP_API_CLIENT_ID: SecretStr | None = None
     SP_API_CLIENT_SECRET: SecretStr | None = None
     SP_API_REFRESH_TOKEN: SecretStr | None = None
+    SP_API_SELLER_ID: SecretStr | None = None  # Seller Central > Settings > Account Info > Merchant Token
     MARKETPLACE_ID: str = "ATVPDKIKX0DER"
 
     # --- modes ---
     # fixture: everything from app/fixtures, no network. live: real APIs.
     LLM_MODE: Literal["live", "fixture"] = "fixture"
-    # sp_api: SP-API reports + public PDP fetch; public: public PDP only; fixture: files
-    INGEST_MODE: Literal["sp_api", "public", "fixture"] = "fixture"
+    # sp_api: Listings Items API + SQP + Sales & Traffic reports (production)
+    # manual: listing text your team submits via POST /asins/{asin}/listing (testing without SP-API)
+    # fixture: test files only
+    INGEST_MODE: Literal["sp_api", "manual", "fixture"] = "fixture"
 
     # --- tenancy / API ---
     TENANT_BRAND: str = "HippoToys"
@@ -65,7 +68,8 @@ class Settings(BaseSettings):
 
     @property
     def sp_api_ready(self) -> bool:
-        return all([self.SP_API_CLIENT_ID, self.SP_API_CLIENT_SECRET, self.SP_API_REFRESH_TOKEN])
+        return all([self.SP_API_CLIENT_ID, self.SP_API_CLIENT_SECRET, self.SP_API_REFRESH_TOKEN,
+                    self.SP_API_SELLER_ID])
 
 
 @lru_cache
@@ -74,7 +78,8 @@ def get_settings() -> Settings:
     if s.LLM_MODE == "live" and not s.GEMINI_API_KEY:
         raise RuntimeError("LLM_MODE=live requires GEMINI_API_KEY")
     if s.INGEST_MODE == "sp_api" and not s.sp_api_ready:
-        raise RuntimeError("INGEST_MODE=sp_api requires SP_API_CLIENT_ID/SECRET/REFRESH_TOKEN")
+        raise RuntimeError("INGEST_MODE=sp_api requires SP_API_CLIENT_ID, SP_API_CLIENT_SECRET, "
+                           "SP_API_REFRESH_TOKEN and SP_API_SELLER_ID")
     if s.ENVIRONMENT == "production" and not s.API_TOKEN:
         raise RuntimeError("ENVIRONMENT=production requires API_TOKEN")
     return s

@@ -7,14 +7,15 @@ from contextlib import asynccontextmanager
 from typing import Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.db import fetch_all, fetch_one, make_engine
+from app.db import fetch_all, fetch_one, insert, make_engine
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 s = get_settings()
@@ -39,12 +40,18 @@ app.add_middleware(CORSMiddleware, allow_origins=s.CORS_ORIGINS, allow_credentia
                    allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 
 
-def require_token(authorization: str | None = Header(default=None)) -> None:
+# HTTPBearer registers a security scheme, so /docs shows an "Authorize" button.
+# (A plain `authorization` header parameter is ignored by Swagger UI per the OpenAPI spec.)
+bearer = HTTPBearer(auto_error=False, description="API_TOKEN from the web service's variables")
+
+
+def require_token(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
     if not s.API_TOKEN:
         return  # development only; get_settings() refuses production without a token
-    expected = f"Bearer {s.API_TOKEN.get_secret_value()}"
-    if not authorization or not hmac.compare_digest(authorization, expected):
-        raise HTTPException(401, "invalid or missing bearer token")
+    expected = s.API_TOKEN.get_secret_value().strip()
+    given = (creds.credentials.strip() if creds else "")
+    if not given or not hmac.compare_digest(given.encode(), expected.encode()):
+        raise HTTPException(401, "invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
 
 
 async def _asin_row(asin: str) -> dict:
@@ -143,6 +150,46 @@ async def audit_report(asin: str):
     report["readiness"] = report["readiness"][0] if report["readiness"] else None
     report["entities"] = report["entities"][0] if report["entities"] else None
     return report
+
+
+class ListingBody(BaseModel):
+    title: str = Field(min_length=5, max_length=500)
+    bullets: list[str] = Field(default_factory=list, max_length=10)
+    description: str | None = Field(default=None, max_length=10000)
+    backend_keywords: str | None = Field(default=None, max_length=1000)
+    a_plus_text: str | None = Field(default=None, max_length=20000)
+    price_usd: float | None = Field(default=None, ge=0)
+
+
+@app.post("/asins/{asin}/listing", status_code=201, dependencies=[Depends(require_token)])
+async def submit_listing(asin: str, body: ListingBody, trigger: bool = Query(False)):
+    """Save listing text your team provides (INGEST_MODE=manual). Optionally queue a full run."""
+    from app.layers.layer1_ingest import content_hash
+    row = await _asin_row(asin)
+    pdp = body.model_dump()
+    pdp["bullets"] = [b.strip() for b in pdp["bullets"] if b and b.strip()]
+    h = content_hash(pdp)
+    async with app.state.engine.begin() as conn:
+        same = await fetch_one(conn, """SELECT snapshot_id FROM public.pdp_snapshots WHERE asin_id=:a
+                                        AND source_type='manual' ORDER BY captured_at DESC LIMIT 1""", a=row["asin_id"])
+        prev_hash = await fetch_one(conn, "SELECT content_hash FROM public.pdp_snapshots WHERE snapshot_id=:s",
+                                    s=same["snapshot_id"]) if same else None
+        if prev_hash and prev_hash["content_hash"] == h:
+            snapshot_id, created = same["snapshot_id"], False
+        else:
+            snapshot_id = await insert(conn, "pdp_snapshots", {
+                "tenant_id": app.state.tenant_id, "asin_id": row["asin_id"], "source_type": "manual",
+                "content_hash": h, "title": pdp["title"], "bullets": pdp["bullets"],
+                "description": pdp["description"], "backend_keywords": pdp["backend_keywords"],
+                "a_plus_text": pdp["a_plus_text"], "raw_attributes": {"entered_via": "api"},
+                "price_usd": pdp["price_usd"]}, returning="snapshot_id")
+            created = True
+    out = {"asin": row["asin"], "snapshot_id": str(snapshot_id), "content_hash": h, "new_snapshot": created,
+           "ingest_mode": s.INGEST_MODE}
+    if trigger:
+        from app.worker import run_full_asin_pipeline
+        out["task_id"] = run_full_asin_pipeline.delay(str(row["asin_id"]), "phase1_full_baseline", "api").id
+    return out
 
 
 class ApproveBody(BaseModel):

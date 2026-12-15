@@ -1,0 +1,78 @@
+# IntentGraph AI backend (RankMyASIN.com)
+
+Single-tenant Amazon search-science and Rufus-readiness engine for **HippoToys** (Amazon US, `ATVPDKIKX0DER`).
+FastAPI web + Celery worker/beat + Redis + Supabase Postgres (pgvector `halfvec`). Built for Railway.
+
+## Pipeline (one `pipeline_runs` row per ASIN run)
+
+| Layer | Module | Writes | Model |
+|---|---|---|---|
+| 1A ingest + SHA-256 hash gate | `layers/layer1_ingest.py` | `pdp_snapshots`, `sp_api_sqp_weekly`, `sp_api_traffic_weekly`, `serp_snapshots`, `customer_reviews_qa` | none |
+| 1B 18-rule linter | `layers/layer1_linter.py` | `lexical_lint_results` | none |
+| 1C entity extraction | `layers/layer1_ner.py` | `extracted_entities` | Gemini 2.5 Flash |
+| 2A review friction (map-reduce) | `layers/layer2_mining.py` | `review_friction_insights` | Gemini 2.5 Flash |
+| 2B query intent (Redis 24h, then Postgres cache) | same | `query_intent_cache` | Gemini 2.5 Flash, cache misses only |
+| 2C FAPAT (pure SQL) | same | `fapat_attribute_patterns` | none |
+| 2D LSGT brand graph | same | `lsgt_brand_graph_edges` | none |
+| 3A embeddings + ESCI | `layers/layer3_semantics.py` | `semantic_embeddings` (halfvec 1536), `pecos_esci_scores` | gemini-embedding-001; re-embeds only changed text |
+| 3B COSMO 15-relation critic | same | `cosmo_relation_scores` | Gemini 2.5 Pro (static system prompt, so it can be cached) |
+| 4B Rufus RAG simulation | `layers/layer4_synthesis.py` | `rufus_rag_simulations` | Gemini 2.5 Flash |
+| 4A readiness score | same | `rankformer_predictions` | baseline linear model, or LightGBM if `RANKFORMER_MODEL_PATH` is set |
+| 4C zero-regression rewrite | same | `listing_rewrites` (saved only if 100% protected-keyword retention and no lint errors) | Gemini 2.5 Pro |
+
+Every LLM and embedding call is logged to `llm_call_logs` with tokens and USD cost (`finops.py`), then rolled up into `pipeline_runs`.
+`phase2_weekly_delta` stops after 1A with `skipped_unchanged` when the PDP hash matches the last snapshot, so it makes no LLM calls.
+
+Evidence is checked in code, not trusted: COSMO quotes and Rufus evidence must appear verbatim in the PDP, or they're dropped and the score is capped.
+
+## Modes
+- `LLM_MODE=fixture`, `INGEST_MODE=fixture`: no network calls. Uses `app/fixtures/`, rule-based stand-ins for every LLM step, and estimated tokens logged as `fixture/<model>`. This is the default.
+- `LLM_MODE=live`: requires `GEMINI_API_KEY`.
+- `INGEST_MODE=sp_api` (production): listing text from the **Listings Items API** (looked up by ASIN, no SKU mapping needed), plus the weekly SQP and Sales and Traffic reports. Requires `SP_API_CLIENT_ID`, `SP_API_CLIENT_SECRET`, `SP_API_REFRESH_TOKEN` and `SP_API_SELLER_ID` (your Merchant Token), and the Product Listing and Brand Analytics roles.
+- `INGEST_MODE=manual` (testing before SP-API): runs use listing text your team submits with `POST /asins/{asin}/listing`. There is no SQP data, so query intent, ESCI, FAPAT and the brand graph stay empty, and the rewrite step is skipped, because the zero-regression check has no search terms to protect.
+
+The backend never fetches amazon.com pages. All Amazon data comes from SP-API.
+
+## Run locally
+```bash
+pip install -r requirements.txt
+cp .env.example .env            # set DATABASE_URL (pooler, port 6543) and REDIS_URL
+uvicorn app.main:app --reload
+celery -A app.worker worker -l INFO
+python -m scripts.smoke_test B0DH4KZMP5   # fixture mode only
+pytest -q tests
+```
+
+## Deploy on Railway
+1. Create a project from this repo and add the **Redis** plugin.
+2. Create three services from the same repo. In each one set **Settings > Source > Root Directory = `backend`** (the code lives in `backend/`; without this Railway can't find the Dockerfile).
+   Set `SERVICE_ROLE` on each: `web`, `worker`, `beat` (run exactly one beat).
+   For `worker` and `beat`, set **Settings > Config-as-code > Railway config file = `/backend/railway.worker.toml`** so they don't get the web `/health` check.
+3. Set the shared variables from `.env.example`. Use `REDIS_URL=${{Redis.REDIS_URL}}`. In production set `ENVIRONMENT=production` and a long random `API_TOKEN`.
+4. Give only `web` a public domain. The healthcheck is `/health`.
+
+## API (all except `/health` need `Authorization: Bearer $API_TOKEN`)
+In `/docs`, click **Authorize** (top right) and paste the token on its own, without the word Bearer.
+- `GET /health`: checks the DB and Redis.
+- `GET /asins`: monitored ASINs with their last run and readiness score.
+- `POST /runs/trigger/{asin}?run_mode=phase1_full_baseline|phase2_weekly_delta`: queues a Celery task.
+- `GET /runs/{run_id}`: run status and per-layer LLM spend.
+- `GET /asins/{asin}/audit-report`: everything from the latest completed run.
+- `POST /asins/{asin}/listing?trigger=true`, body `{"title", "bullets": [...], "description", "backend_keywords", "a_plus_text", "price_usd"}`: saves listing text for manual mode, and queues a full run if `trigger=true`. Submitting identical text again reuses the same snapshot.
+- `POST /rewrites/{rewrite_id}/approve`, body `{"approved_by": "name"}`: refuses rewrites that failed the regression check.
+
+CORS allows `https://app.rankmyasin.com` (set `CORS_ORIGINS`). The bearer token is a server-to-server secret, so don't ship it in browser JavaScript. Call the API from your app's server, or add Supabase Auth JWT checks later.
+
+## Database
+- `sql/000_baseline_existing.sql`: the 10 original tables, for building local or dev databases. Already in prod.
+- `sql/001_intentgraph_layers_2_to_4.sql`: the 11 new tables. Applied to intentgraph-prod as migration `intentgraph_layers_2_to_4`.
+- `sql/002_seed_hippotoys.sql`: tenant and 5 ASINs (idempotent). Applied.
+- `sql/003_index_original_foreign_keys.sql`: indexes for 13 foreign keys on the original tables. Applied.
+- `sql/900_cleanup_smoke_test.sql`: removes all fixture and smoke-test rows. Already run on intentgraph-prod on 2026-12-14; rerun it after any future smoke test there.
+
+RLS is enabled with no policies on every table, so only the backend's postgres/service-role connection can read or write.
+
+## Before going live
+- SQP shares are stored exactly as the SP-API report returns them. FAPAT compares them with each other, so units don't matter, but check a real report before showing them as percentages.
+- `ESCI` similarity thresholds (`SIM_THRESHOLDS` in layer 3) are starting values for gemini-embedding-001. Calibrate them on about 50 hand-labelled queries.
+- The public PDP fetcher is a fallback and Amazon often serves bot checks. Backend keywords aren't public, so for full fidelity pull them from the Listings Items API.
