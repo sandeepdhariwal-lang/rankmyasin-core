@@ -27,7 +27,7 @@ def test_linter_has_18_rules_and_flags_medical():
 
 
 def test_cost_tiers():
-    assert compute_cost_usd("gemini-2.5-flash", 1_000_000, 0, 0) == 0.30
+    assert compute_cost_usd("gemini-2.5-flash", 1_000_000, 0, 0) == 0.30  # legacy price kept
     assert compute_cost_usd("gemini-2.5-pro", 0, 100_000, 0) == 0.0125
     assert compute_cost_usd("gemini-2.5-pro", 300_000, 0, 0) == 0.75  # long-context tier
     assert compute_cost_usd("fixture/gemini-2.5-flash", 0, 0, 1_000_000) == 2.50
@@ -67,3 +67,13 @@ def test_parse_listing_item():
     assert p["bullets"] == ["Bullet one", "Bullet two"]
     assert p["backend_keywords"] == "teething ring" and p["price_usd"] == 12.99
     assert p["raw_attributes"]["sku"] == "HT-FLOWER-PINK" and "color" in p["raw_attributes"]
+
+
+def test_pricing_override(monkeypatch):
+    import importlib
+    import app.finops as f
+    monkeypatch.setenv("MODEL_PRICING_JSON", '{"gemini-3.8-flash": [0.4, 0.04, 2.0]}')
+    importlib.reload(f)
+    assert f.compute_cost_usd("gemini-3.8-flash", 1_000_000, 0, 1_000_000) == 2.4
+    assert f.compute_cost_usd("gemini-3.1-pro-preview", 100_000, 0, 0) == 0.2
+    assert f.compute_cost_usd("gemini-3.1-pro-preview", 1_000_000, 0, 0) == 4.0  # >200k tier

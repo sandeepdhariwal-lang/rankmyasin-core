@@ -18,8 +18,9 @@ class Settings(BaseSettings):
     # --- LLM / embeddings ---
     GEMINI_API_KEY: SecretStr | None = None
     OPENAI_API_KEY: SecretStr | None = None  # only if EMBEDDING_MODEL is text-embedding-3-small
-    FLASH_MODEL: str = "gemini-2.5-flash"
-    PRO_MODEL: str = "gemini-2.5-pro"
+    # Google retires model names for new accounts; set these in Railway to switch without a deploy.
+    FLASH_MODEL: str = "gemini-3.5-flash-lite"   # high-volume extraction, intents, review mining, Rufus
+    PRO_MODEL: str = "gemini-3.1-pro-preview"    # COSMO critic + constrained rewrite
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIM: int = 1536
     # SQL type the embedding parameter is cast to. Production: halfvec.

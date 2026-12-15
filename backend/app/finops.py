@@ -32,12 +32,38 @@ class Price:
 
 
 PRICING: dict[str, Price] = {
+    # Gemini 3.x (Google AI pricing page, paid tier)
+    "gemini-3.1-pro-preview": Price(2.00, 0.20, 12.00, 4.00, 0.40, 18.00),
+    "gemini-3.5-flash": Price(1.50, 0.15, 9.00),
+    "gemini-3-flash-preview": Price(0.50, 0.05, 3.00),
+    "gemini-3.1-flash-lite": Price(0.25, 0.025, 1.50),
+    # Gemini 2.5 (only for accounts that used them before)
     "gemini-2.5-pro": Price(1.25, 0.125, 10.00, 2.50, 0.25, 15.00),
     "gemini-2.5-flash": Price(0.30, 0.03, 2.50),
     "gemini-2.5-flash-lite": Price(0.10, 0.01, 0.40),
+    # embeddings
     "gemini-embedding-001": Price(0.15, 0.15, 0.0),
+    "gemini-embedding-2": Price(0.20, 0.20, 0.0),
     "text-embedding-3-small": Price(0.02, 0.02, 0.0),
 }
+
+
+def _load_overrides() -> None:
+    """MODEL_PRICING_JSON env var adds or overrides prices without a code change, e.g.
+    {"gemini-3.8-flash": [input, cached_input, output], "gemini-3.5-flash-lite": [0.1, 0.01, 0.4]}
+    (USD per 1M tokens; optional 4th-6th values = long-context input/cached/output)."""
+    import json, os
+    raw = os.environ.get("MODEL_PRICING_JSON")
+    if not raw:
+        return
+    try:
+        for model, vals in json.loads(raw).items():
+            PRICING[model] = Price(*[float(v) for v in vals])
+    except Exception:  # noqa: BLE001
+        log.exception("MODEL_PRICING_JSON is invalid; ignoring it")
+
+
+_load_overrides()
 
 
 def _base_model(model: str) -> str:
@@ -47,7 +73,7 @@ def _base_model(model: str) -> str:
 def compute_cost_usd(model: str, uncached_in: int, cached_in: int, output: int) -> float:
     p = PRICING.get(_base_model(model))
     if p is None:
-        log.warning("no pricing for model %s; cost recorded as 0", model)
+        log.error("no pricing for model %s; cost recorded as 0. Add it to MODEL_PRICING_JSON", model)
         return 0.0
     prompt_total = uncached_in + cached_in
     long_ctx = p.input_long is not None and prompt_total > p.long_threshold
