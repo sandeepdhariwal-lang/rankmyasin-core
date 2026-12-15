@@ -24,6 +24,50 @@ from app.finops import FinOpsLedger, Usage, estimate_tokens
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
+def _is_quota(exc: BaseException) -> bool:
+    return (getattr(exc, "code", None) or getattr(exc, "status_code", None)) == 429
+
+
+def _retry_wait(retry_state) -> float:
+    """Quota errors (429) are per-minute windows: wait for the window to roll over, not 1-20 s."""
+    exc = retry_state.outcome.exception() if retry_state.outcome else None
+    n = retry_state.attempt_number
+    if exc is not None and _is_quota(exc):
+        m = re.search(r"retry(?:Delay| in)['\"]?[:\s]*['\"]?(\d+(?:\.\d+)?)s", str(exc))
+        return min(90.0, float(m.group(1)) + 2 if m else 20.0 * n)
+    return min(20.0, 2.0 ** n)
+
+
+class _RateLimiter:
+    """Sliding-window requests-per-minute cap, shared by all gateways in this process."""
+    def __init__(self):
+        self.times: list[float] = []
+        self.lock = asyncio.Lock()
+
+    async def wait(self, rpm: int) -> None:
+        if rpm <= 0:
+            return
+        async with self.lock:
+            while True:
+                now = time.monotonic()
+                self.times = [t for t in self.times if now - t < 60]
+                if len(self.times) < rpm:
+                    self.times.append(now)
+                    return
+                await asyncio.sleep(60 - (now - self.times[0]) + 0.05)
+
+
+_RATE: dict[int, _RateLimiter] = {}  # per event loop (Celery tasks each run their own loop)
+
+
+def _limiter() -> _RateLimiter:
+    loop = id(asyncio.get_running_loop())
+    if loop not in _RATE:
+        _RATE.clear()
+        _RATE[loop] = _RateLimiter()
+    return _RATE[loop]
+
+
 def _retryable(exc: BaseException) -> bool:
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
     if isinstance(exc, (httpx.TransportError, httpx.TimeoutException, asyncio.TimeoutError, TimeoutError)):
@@ -78,10 +122,10 @@ class LLMGateway:
             contents = [types.Part.from_bytes(data=b, mime_type=mt) for b, mt in images] + [prompt]
         async with self.sem:
             t0 = time.perf_counter()
-            async for attempt in AsyncRetrying(stop=stop_after_attempt(4), reraise=True,
-                                               wait=wait_exponential_jitter(1, 20),
+            async for attempt in AsyncRetrying(stop=stop_after_attempt(6), reraise=True, wait=_retry_wait,
                                                retry=retry_if_exception(_retryable)):
                 with attempt:
+                    await _limiter().wait(self.s.LLM_RPM)
                     resp = await self._client.aio.models.generate_content(model=model, contents=contents, config=cfg)
             latency = int((time.perf_counter() - t0) * 1000)
         um = resp.usage_metadata

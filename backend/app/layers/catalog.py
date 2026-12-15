@@ -223,15 +223,23 @@ class CatalogClient:
         return out
 
 
+def _brand_key(b: str | None) -> str:
+    return re.sub(r"[^a-z0-9]", "", (b or "").lower())
+
+
 async def find_competitors(client: CatalogClient, keywords: str, target_asin: str, product_type: str | None,
-                           n: int) -> list[dict]:
-    """Keyword search, then keep the same product type, best sales rank first."""
+                           n: int, own_brand: str | None = None) -> tuple[list[dict], list[dict]]:
+    """Keyword search, minus the seller's own brand, same product type, best sales rank first.
+    Returns (competitors, own_brand_hits); own-brand hits are reported separately (possible cannibalization)."""
     hits = await asyncio.to_thread(client.search, keywords, 20)
     hits = [h for h in hits if h["asin"] and h["asin"] != target_asin]
+    ob = _brand_key(own_brand)
+    own = [h for h in hits if ob and _brand_key(h.get("brand")) == ob]
+    hits = [h for h in hits if h not in own]
     same = [h for h in hits if product_type and h["product_type"] == product_type]
     pool = same if len(same) >= max(2, n // 2) else hits  # fall back if the type filter is too strict
     pool.sort(key=lambda h: (h["best_rank"] is None, h["best_rank"] or 0))
-    return pool[:n]
+    return pool[:n], own
 
 
 def keywords_from_title(title: str) -> str:

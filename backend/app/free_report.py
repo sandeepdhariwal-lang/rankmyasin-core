@@ -211,7 +211,8 @@ async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
     if not target["pdp"]["title"]:
         raise LookupError(f"{asin}: no catalog title in marketplace {mp}")
     kw = row["keywords"] or keywords_from_title(target["pdp"]["title"])
-    hits = await find_competitors(client, kw, asin, target["facts"].get("product_type"), s.FREE_COMPETITORS)
+    hits, own_hits = await find_competitors(client, kw, asin, target["facts"].get("product_type"),
+                                            s.FREE_COMPETITORS, own_brand=target["facts"].get("brand"))
     comps = []
     for h in hits:
         try:
@@ -296,6 +297,8 @@ async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
         "entities": t_an["entities"],
         "price_position": price_pos,
         "competitors": bench,
+        "your_other_listings_in_results": [{"asin": h["asin"], "title": h["title"], "best_rank": h["best_rank"]}
+                                           for h in own_hits],
         "sales_rank_note": "Sales rank reflects price, reviews, ads and history as well as the listing; "
                            "a high listing score does not guarantee a better rank.",
         "data_sources": {"catalog": "SP-API Catalog Items 2022-04-01",

@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     TOP_SQP_QUERIES: int = 50
     PROTECTED_KEYWORD_COUNT: int = 10
     LLM_CONCURRENCY: int = 4
+    LLM_RPM: int = 0  # client-side cap on Gemini requests/minute per worker process (0 = off; free tier: 12)
     LLM_TIMEOUT_S: int = 360  # per Gemini request; 3.8 Flash has taken 4.5 min on the COSMO step
     REWRITE_MAX_ATTEMPTS: int = 3
     RANKFORMER_MODEL_PATH: str | None = None
