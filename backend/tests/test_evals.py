@@ -118,6 +118,18 @@ def test_committed_baseline_matches_the_cases():
     assert base["aggregate"]["completed"] == len(CASES)
 
 
+def test_committed_live_baseline_matches_the_cases():
+    import json
+    if not BASELINE_LIVE.exists():
+        pytest.skip("no live baseline yet")
+    base = json.loads(BASELINE_LIVE.read_text())
+    assert base["llm_mode"] == "live"
+    assert set(base["cases"]) == {c["case"] for c in CASES}
+    assert base["aggregate"]["completed"] == len(CASES)
+    # the live baseline passes against itself
+    assert compare(base, base)[0] == []
+
+
 class _Engine:
     @asynccontextmanager
     async def begin(self):
