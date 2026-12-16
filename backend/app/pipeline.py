@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import get_settings
@@ -32,7 +34,30 @@ LAYERS = [
 ]
 
 
-async def _finish(engine: AsyncEngine, run_id: UUID, status: str) -> None:
+ERROR_MAX_CHARS = 2000
+_URL_QUERY = re.compile(r"(https?://[^\s?#]+)[?#][^\s'\"]*")
+
+
+def describe_error(exc: BaseException) -> str:
+    """Exception type and message for pipeline_runs.error. Query strings are cut from URLs,
+    because SP-API report links and some API errors carry signatures or keys there."""
+    msg = f"{type(exc).__name__}: {exc}".strip()
+    msg = _URL_QUERY.sub(r"\1?[removed]", msg)
+    return msg if len(msg) <= ERROR_MAX_CHARS else msg[: ERROR_MAX_CHARS - 3] + "..."
+
+
+async def _finish(engine: AsyncEngine, run_id: UUID, status: str,
+                  error: str | None = None, failed_layer: str | None = None) -> None:
+    if error is not None:
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(text("UPDATE public.pipeline_runs SET status=:s, completed_at=now(), "
+                                        "error=:e, failed_layer=:l WHERE run_id=:r"),
+                                   {"s": status, "e": error, "l": failed_layer, "r": run_id})
+            return
+        except ProgrammingError:
+            # the error columns' migration isn't applied to this database yet: still mark the run
+            log.warning("pipeline_runs has no error column yet; run %s failure reason only in logs", run_id)
     async with engine.begin() as conn:
         await conn.execute(text("UPDATE public.pipeline_runs SET status=:s, completed_at=now() WHERE run_id=:r"),
                            {"s": status, "r": run_id})
@@ -71,9 +96,9 @@ async def run_full_asin_pipeline(engine: AsyncEngine, redis: Redis, asin_id: UUI
             t0 = time.perf_counter()
             await fn(ctx)
             timings[name] = int((time.perf_counter() - t0) * 1000)
-    except Exception:
+    except Exception as exc:
         log.exception("run %s failed in layer %s", run_id, current)
-        await _finish(engine, run_id, "failed")
+        await _finish(engine, run_id, "failed", describe_error(exc), current)
         await ledger.rollup()
         raise
     await _finish(engine, run_id, "completed")

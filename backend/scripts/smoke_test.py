@@ -7,6 +7,7 @@ Checks:
   2. FinOps: llm_call_logs rows exist and roll up into pipeline_runs
   3. phase2_weekly_delta on unchanged content -> skipped_unchanged, zero LLM calls
   4. a second full run reuses the 2B intent cache (Redis) and 3A embedding cache
+  5. a run that fails records error and failed_layer in pipeline_runs
 Runs are tagged triggered_by='smoke_test'.
 """
 from __future__ import annotations
@@ -19,6 +20,7 @@ from redis.asyncio import Redis
 
 from app.config import get_settings
 from app.db import fetch_all, fetch_one, make_engine
+from app import pipeline
 from app.pipeline import run_full_asin_pipeline
 
 TABLES = {
@@ -85,6 +87,27 @@ async def main(asin: str) -> int:
               f"embedding_cache_hits={c.get('3a_embedding_cache_hits')} status={r3['status']}")
         if c.get("2b_llm_queries") or not c.get("2b_redis_hits") or not c.get("3a_embedding_cache_hits"):
             failures.append("2B/3A caches")
+
+        # 5. a run that fails records why and where in pipeline_runs
+        async def _boom(ctx):
+            raise RuntimeError("smoke test: forced failure in 2C")
+
+        saved = list(pipeline.LAYERS)
+        pipeline.LAYERS[:] = [(n, _boom if n == "2C" else fn) for n, fn in saved]
+        try:
+            await pipeline.run_full_asin_pipeline(engine, redis, aid, "phase1_full_baseline", "smoke_test")
+            failures.append("forced failure did not raise")
+        except RuntimeError:
+            pass
+        finally:
+            pipeline.LAYERS[:] = saved
+        async with engine.begin() as conn:
+            r4 = await fetch_one(conn, "SELECT status, error, failed_layer, completed_at FROM public.pipeline_runs "
+                                       "WHERE asin_id=:a ORDER BY started_at DESC LIMIT 1", a=aid)
+        print(f"RUN 4 (forced failure): status={r4['status']} failed_layer={r4['failed_layer']} error={r4['error']!r}")
+        if (r4["status"] != "failed" or r4["failed_layer"] != "2C" or not r4["completed_at"]
+                or r4["error"] != "RuntimeError: smoke test: forced failure in 2C"):
+            failures.append("failed run reason")
     finally:
         await redis.aclose()
         await engine.dispose()
