@@ -142,7 +142,14 @@ class ListingPusher:
               "body": {"productType": product_type, "patches": patches}}
         if preview:
             kw["mode"] = "VALIDATION_PREVIEW"
-        res = self._api().patch_listings_item(self.seller_id, sku, **kw)
+        from sp_api.base.exceptions import SellingApiException
+        try:
+            res = self._api().patch_listings_item(self.seller_id, sku, **kw)
+        except SellingApiException as e:  # 4xx from Amazon: report it as issues instead of a 500
+            errs = e.error if isinstance(e.error, list) else [{"message": str(e.error)}]
+            return {"status": "ERROR", "submissionId": None,
+                    "issues": [{"severity": "ERROR", "code": x.get("code"), "message": x.get("message"),
+                                "details": x.get("details")} for x in errs]}
         p = res.payload or {}
         return {"status": p.get("status"), "submissionId": p.get("submissionId"), "issues": p.get("issues") or []}
 
