@@ -64,7 +64,9 @@ async def _finish(engine: AsyncEngine, run_id: UUID, status: str,
 
 
 async def run_full_asin_pipeline(engine: AsyncEngine, redis: Redis, asin_id: UUID | str, run_mode: str,
-                                 triggered_by: str = "api") -> dict[str, Any]:
+                                 triggered_by: str = "api", budget_usd: float | None = None) -> dict[str, Any]:
+    """budget_usd stops the run (status failed, error BudgetExceeded) once its logged LLM cost passes it.
+    Production callers leave it unset; the evaluation runner sets it."""
     if run_mode not in RUN_MODES:
         raise ValueError(f"run_mode must be one of {RUN_MODES}")
     s = get_settings()
@@ -76,7 +78,7 @@ async def run_full_asin_pipeline(engine: AsyncEngine, redis: Redis, asin_id: UUI
         run_id = await insert(conn, "pipeline_runs", {"tenant_id": a["tenant_id"], "asin_id": a["asin_id"],
                                                       "run_mode": run_mode, "status": "running",
                                                       "triggered_by": triggered_by}, returning="run_id")
-    ledger = FinOpsLedger(engine, run_id, a["tenant_id"])
+    ledger = FinOpsLedger(engine, run_id, a["tenant_id"], budget_usd=budget_usd)
     ctx = RunContext(engine=engine, settings=s, redis=redis, ledger=ledger, llm=LLMGateway(ledger),
                      tenant_id=a["tenant_id"], asin_id=a["asin_id"], asin=a["asin"], run_id=run_id,
                      run_mode=run_mode)

@@ -88,6 +88,9 @@ jobs:
       - name: Free report smoke test (fixture mode)
         run: python -m scripts.free_smoke B0DH4KZMP5
 
+      - name: Evaluation set against the baseline (fixture mode)
+        run: python -m scripts.run_evals
+
       - name: Stop database
         if: always()
         run: supabase stop --no-backup

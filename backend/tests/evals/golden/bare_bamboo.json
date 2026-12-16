@@ -1,0 +1,196 @@
+{
+ "_note": "MADE-UP evaluation case. Not real Amazon or seller data.",
+ "case": "bare_bamboo",
+ "asin": "B0EVAL0006",
+ "about": "A thin listing: two bullets, no description and no age grade.",
+ "pdp": {
+  "title": "Grove Bamboo Teether Ring",
+  "bullets": [
+   "Made from bamboo.",
+   "Smooth finish."
+  ],
+  "description": "",
+  "backend_keywords": "teether bamboo ring",
+  "raw_attributes": {
+   "brand": "Grove"
+  },
+  "price_usd": 7.99,
+  "star_rating": 3.9,
+  "review_count": 14,
+  "bsr_rank": 48000,
+  "bsr_category": "Baby Teether Toys"
+ },
+ "reviews_qa": [
+  {
+   "source_type": "review",
+   "external_id": "R-EV-016",
+   "rating": 3,
+   "title": "Which age?",
+   "body": "Not sure what age this is for, nothing on the page.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-017",
+   "rating": 2,
+   "title": "Size",
+   "body": "Smaller than I expected, no size listed.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  }
+ ],
+ "traffic_weekly": [
+  {
+   "week_start_date": "2026-12-06",
+   "sessions": 500,
+   "mobile_sessions": 380,
+   "browser_sessions": 120,
+   "page_views": 640,
+   "buy_box_pct": 98.0,
+   "units_ordered": 30,
+   "unit_session_pct": 6.0,
+   "ordered_product_sales": 239.7
+  }
+ ],
+ "serp": [],
+ "sqp": [
+  {
+   "asin": "B0EVAL0006",
+   "week_start_date": "2026-12-06",
+   "search_query": "bamboo teether",
+   "query_volume": 2500,
+   "total_impressions": 30000,
+   "asin_impressions": 375,
+   "impression_share": 1.25,
+   "total_clicks": 833,
+   "asin_clicks": 9,
+   "click_share": 1.1,
+   "asin_cart_adds": 12,
+   "cart_add_share": 0.9,
+   "asin_purchases": 6,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 7.99
+  },
+  {
+   "asin": "B0EVAL0006",
+   "week_start_date": "2026-12-06",
+   "search_query": "teether",
+   "query_volume": 50000,
+   "total_impressions": 600000,
+   "asin_impressions": 7500,
+   "impression_share": 1.25,
+   "total_clicks": 16666,
+   "asin_clicks": 185,
+   "click_share": 1.1,
+   "asin_cart_adds": 4,
+   "cart_add_share": 0.9,
+   "asin_purchases": 2,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 7.99
+  },
+  {
+   "asin": "B0EVAL0006",
+   "week_start_date": "2026-12-06",
+   "search_query": "silicone teether",
+   "query_volume": 30000,
+   "total_impressions": 360000,
+   "asin_impressions": 4500,
+   "impression_share": 1.25,
+   "total_clicks": 10000,
+   "asin_clicks": 111,
+   "click_share": 1.1,
+   "asin_cart_adds": 2,
+   "cart_add_share": 0.9,
+   "asin_purchases": 1,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 7.99
+  },
+  {
+   "asin": "B0EVAL0006",
+   "week_start_date": "2026-12-06",
+   "search_query": "teether strap",
+   "query_volume": 1800,
+   "total_impressions": 21600,
+   "asin_impressions": 270,
+   "impression_share": 1.25,
+   "total_clicks": 600,
+   "asin_clicks": 6,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 7.99
+  },
+  {
+   "asin": "B0EVAL0006",
+   "week_start_date": "2026-12-06",
+   "search_query": "baby blanket",
+   "query_volume": 33000,
+   "total_impressions": 396000,
+   "asin_impressions": 4950,
+   "impression_share": 1.25,
+   "total_clicks": 11000,
+   "asin_clicks": 122,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 7.99
+  }
+ ],
+ "labels": {
+  "lint": {
+   "R06_BULLET_COUNT": false,
+   "R09_DESCRIPTION_LENGTH": false,
+   "R14_AGE_GRADE": false,
+   "R01_TITLE_LENGTH": true,
+   "R11_BACKEND_REDUNDANT": false
+  },
+  "materials": [
+   "bamboo"
+  ],
+  "certs": [],
+  "age_min_months": null,
+  "esci": {
+   "bamboo teether": "E",
+   "teether": "E",
+   "silicone teether": "S",
+   "teether strap": "C",
+   "baby blanket": "I"
+  },
+  "rufus_answerable": {
+   "What age is this suitable for, and is it safe for a newborn?": false,
+   "What exactly is it made of, and is the wood finished or treated?": false,
+   "Is it tested to safety standards like ASTM F963 or CPSIA?": false,
+   "Are there any small parts or choking risks?": false,
+   "How do I clean it, and can it be boiled or sterilized?": false,
+   "Will the wood splinter, crack or get moldy if it gets wet?": false,
+   "Is it BPA-free and free of plastic and paint?": false,
+   "How big is it, and can small hands hold it?": false,
+   "How much does it weigh?": false,
+   "Is the rattle sound loud or gentle?": false,
+   "Does it help with motor skills or sensory development?": false,
+   "Can it attach to a pacifier clip or stroller?": false,
+   "Does it come in gift-ready packaging?": false,
+   "Can it go in the fridge or freezer for extra relief?": false,
+   "How do I care for the wood over time (oiling)?": false,
+   "Is it suitable for back molars?": false,
+   "What colors or shapes does it come in?": false,
+   "Is it Montessori-friendly?": false
+  },
+  "rewrite_must_keep": [
+   "bamboo",
+   "teether"
+  ]
+ }
+}

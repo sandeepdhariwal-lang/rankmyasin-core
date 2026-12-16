@@ -1,0 +1,221 @@
+{
+ "_note": "MADE-UP evaluation case. Not real Amazon or seller data.",
+ "case": "rubber_conflicting_ages_competitor",
+ "asin": "B0EVAL0003",
+ "about": "Two different minimum ages, a repeated title word, keyword stuffing and other brands in the search terms.",
+ "pdp": {
+  "title": "Pebble Natural Rubber Teether Toy, Teether for Teething, Giraffe Teether",
+  "bullets": [
+   "NATURAL RUBBER TEETHER: A teether made from natural rubber, for babies 0-6 months.",
+   "TEETHER SHAPE: A giraffe teether with long legs, a teether that reaches the back molars.",
+   "FOR OLDER BABIES: Best for 6+ months when the first teeth come in. Teether toy.",
+   "SQUEAKER: A gentle squeak sound when squeezed.",
+   "CARE: Wash with warm soapy water. Do not boil or put in the dishwasher."
+  ],
+  "description": "A natural rubber giraffe with a gentle squeak. Wash by hand and let it dry. Always supervise your baby during use.",
+  "backend_keywords": "sophie la girafe alternative nuby munchkin rubber giraffe chew toy",
+  "raw_attributes": {
+   "brand": "Pebble",
+   "color": "Orange"
+  },
+  "price_usd": 14.99,
+  "star_rating": 4.2,
+  "review_count": 85,
+  "bsr_rank": 12000,
+  "bsr_category": "Baby Teether Toys"
+ },
+ "reviews_qa": [
+  {
+   "source_type": "review",
+   "external_id": "R-EV-007",
+   "rating": 2,
+   "title": "Water inside",
+   "body": "Water gets trapped inside the squeaker hole and I worry about mold.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-008",
+   "rating": 5,
+   "title": "Reaches molars",
+   "body": "The legs reach her back molars, she loves it.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-009",
+   "rating": 3,
+   "title": "Which age",
+   "body": "The box says 0 months but the listing says 6 months, confusing.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "qa",
+   "external_id": "Q-EV-003",
+   "body": "Can it be boiled?",
+   "answer": "No, hand wash only.",
+   "helpful_votes": 2,
+   "posted_at": "2026-11-12"
+  }
+ ],
+ "traffic_weekly": [
+  {
+   "week_start_date": "2026-12-06",
+   "sessions": 500,
+   "mobile_sessions": 380,
+   "browser_sessions": 120,
+   "page_views": 640,
+   "buy_box_pct": 98.0,
+   "units_ordered": 30,
+   "unit_session_pct": 6.0,
+   "ordered_product_sales": 449.7
+  }
+ ],
+ "serp": [],
+ "sqp": [
+  {
+   "asin": "B0EVAL0003",
+   "week_start_date": "2026-12-06",
+   "search_query": "natural rubber teether",
+   "query_volume": 7000,
+   "total_impressions": 84000,
+   "asin_impressions": 1050,
+   "impression_share": 1.25,
+   "total_clicks": 2333,
+   "asin_clicks": 25,
+   "click_share": 1.1,
+   "asin_cart_adds": 40,
+   "cart_add_share": 0.9,
+   "asin_purchases": 20,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 14.99
+  },
+  {
+   "asin": "B0EVAL0003",
+   "week_start_date": "2026-12-06",
+   "search_query": "giraffe teether",
+   "query_volume": 11000,
+   "total_impressions": 132000,
+   "asin_impressions": 1650,
+   "impression_share": 1.25,
+   "total_clicks": 3666,
+   "asin_clicks": 40,
+   "click_share": 1.1,
+   "asin_cart_adds": 28,
+   "cart_add_share": 0.9,
+   "asin_purchases": 14,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 14.99
+  },
+  {
+   "asin": "B0EVAL0003",
+   "week_start_date": "2026-12-06",
+   "search_query": "wooden teether",
+   "query_volume": 9000,
+   "total_impressions": 108000,
+   "asin_impressions": 1350,
+   "impression_share": 1.25,
+   "total_clicks": 3000,
+   "asin_clicks": 33,
+   "click_share": 1.1,
+   "asin_cart_adds": 2,
+   "cart_add_share": 0.9,
+   "asin_purchases": 1,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 14.99
+  },
+  {
+   "asin": "B0EVAL0003",
+   "week_start_date": "2026-12-06",
+   "search_query": "teether clip",
+   "query_volume": 8000,
+   "total_impressions": 96000,
+   "asin_impressions": 1200,
+   "impression_share": 1.25,
+   "total_clicks": 2666,
+   "asin_clicks": 29,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 14.99
+  },
+  {
+   "asin": "B0EVAL0003",
+   "week_start_date": "2026-12-06",
+   "search_query": "stacking cups",
+   "query_volume": 20000,
+   "total_impressions": 240000,
+   "asin_impressions": 3000,
+   "impression_share": 1.25,
+   "total_clicks": 6666,
+   "asin_clicks": 74,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 14.99
+  }
+ ],
+ "labels": {
+  "lint": {
+   "R01_TITLE_LENGTH": true,
+   "R03_TITLE_WORD_REPEAT": false,
+   "R05_PROMOTIONAL_CLAIM": true,
+   "R14_AGE_GRADE": false,
+   "R16_KEYWORD_STUFFING": false,
+   "R17_COMPETITOR_BRAND": false,
+   "R12_MEDICAL_CLAIM": true
+  },
+  "materials": [
+   "natural rubber"
+  ],
+  "certs": [],
+  "age_min_months": 0,
+  "esci": {
+   "natural rubber teether": "E",
+   "giraffe teether": "E",
+   "wooden teether": "S",
+   "teether clip": "C",
+   "stacking cups": "I"
+  },
+  "rufus_answerable": {
+   "What age is this suitable for, and is it safe for a newborn?": false,
+   "What exactly is it made of, and is the wood finished or treated?": true,
+   "Is it tested to safety standards like ASTM F963 or CPSIA?": false,
+   "Are there any small parts or choking risks?": false,
+   "How do I clean it, and can it be boiled or sterilized?": true,
+   "Will the wood splinter, crack or get moldy if it gets wet?": false,
+   "Is it BPA-free and free of plastic and paint?": false,
+   "How big is it, and can small hands hold it?": false,
+   "How much does it weigh?": false,
+   "Is the rattle sound loud or gentle?": true,
+   "Does it help with motor skills or sensory development?": false,
+   "Can it attach to a pacifier clip or stroller?": false,
+   "Does it come in gift-ready packaging?": false,
+   "Can it go in the fridge or freezer for extra relief?": false,
+   "How do I care for the wood over time (oiling)?": false,
+   "Is it suitable for back molars?": true,
+   "What colors or shapes does it come in?": false,
+   "Is it Montessori-friendly?": false
+  },
+  "rewrite_must_keep": [
+   "rubber",
+   "giraffe",
+   "teether"
+  ]
+ }
+}

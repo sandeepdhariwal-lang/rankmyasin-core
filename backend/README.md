@@ -88,7 +88,15 @@ Tests outside the database:
 - `tests/test_pricing.py`: every model in FLASH_MODEL, PRO_MODEL and EMBEDDING_MODEL has a price after MODEL_PRICING_JSON is applied. The web and worker processes also log an error at startup if a configured model has none, because its calls would be recorded as costing 0.
 - `tests/contract/`: SP-API parsers against `tests/contract/shapes/` (Amazon's field layout with made-up values), plus the report client's handling of report status, GZIP, 429 throttling and 403 errors. No network.
 
-CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests and both smoke tests on every pull request and push to main, with no secrets.
+Evaluation set (`tests/evals/`, run with `python -m scripts.run_evals` on the local database):
+- `golden/`: 6 made-up teether and rattle listings, each with search queries, reviews and hand labels: which lint rules should pass, the materials, certifications and minimum age, an ESCI label per query, which buyer questions the listing answers, and words a rewrite must keep. No real Amazon or seller data.
+- Each case runs through the full pipeline as a `pipeline_runs` row with `triggered_by='ci_eval'`, under a fresh tenant. The script refuses any database other than 127.0.0.1 or localhost.
+- Scores per layer (0 to 100) are compared with `baseline.json`. The run fails if a case fails, a score falls more than its allowed drop (linter 0 points, ESCI 3, the others 5), a case costs more than 20% above its baseline, or a saved rewrite drops a protected keyword or has a lint error.
+- The whole run stops once its LLM cost passes `EVAL_BUDGET_USD` (USD 2). `FinOpsLedger` takes the budget, so the run that crosses it is marked failed with `BudgetExceeded`. Production runs have no budget.
+- When a change is meant to move the scores, run `python -m scripts.run_evals --write-baseline` and commit `baseline.json`, so the new numbers show in the pull request for review.
+- In `LLM_MODE=fixture` the scores measure the rule-based stand-ins and the code's own checks, and they're the same on every run. The same labels can score live Gemini output later.
+
+CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests, both smoke tests and the evaluation set on every pull request and push to main, with no secrets.
 
 The `sql/` files below are the older record and are kept for reference:
 - `sql/000_baseline_existing.sql`: the 10 original tables, for building local or dev databases. Already in prod.

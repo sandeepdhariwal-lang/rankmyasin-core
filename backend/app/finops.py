@@ -116,10 +116,16 @@ class Usage:
     latency_ms: int | None = None
 
 
+class BudgetExceeded(RuntimeError):
+    """Raised once a ledger's logged cost passes its budget. The call that crossed it is still logged."""
+
+
 class FinOpsLedger:
-    def __init__(self, engine: AsyncEngine, run_id: UUID | None, tenant_id: UUID, free_report_id: UUID | None = None):
+    def __init__(self, engine: AsyncEngine, run_id: UUID | None, tenant_id: UUID, free_report_id: UUID | None = None,
+                 budget_usd: float | None = None):
         self.engine, self.run_id, self.tenant_id = engine, run_id, tenant_id
         self.free_report_id = free_report_id
+        self.budget_usd = budget_usd  # None: no limit (production runs)
         self.total_cost = 0.0
         self.calls = 0
 
@@ -135,6 +141,9 @@ class FinOpsLedger:
             })
         self.total_cost += cost
         self.calls += 1
+        if self.budget_usd is not None and self.total_cost > self.budget_usd:
+            raise BudgetExceeded(f"cost USD {self.total_cost:.4f} passed the budget of USD {self.budget_usd:.4f} "
+                                 f"after {self.calls} calls (last: {sub_layer} {model})")
         return cost
 
     async def rollup(self) -> dict:

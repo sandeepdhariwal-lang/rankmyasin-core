@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     LLM_RPM: int = 0  # client-side cap on Gemini requests/minute per worker process (0 = off; free tier: 12)
     LLM_TIMEOUT_S: int = 360  # per Gemini request; 3.8 Flash has taken 4.5 min on the COSMO step
     REWRITE_MAX_ATTEMPTS: int = 3
+    # evaluation runner only (scripts/run_evals.py): total LLM spend allowed for one evaluation run
+    EVAL_BUDGET_USD: float = 2.0
     RANKFORMER_MODEL_PATH: str | None = None
 
     # --- free tier (public catalog data, any ASIN) ---

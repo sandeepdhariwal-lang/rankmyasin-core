@@ -1,0 +1,223 @@
+{
+ "_note": "MADE-UP evaluation case. Not real Amazon or seller data.",
+ "case": "silicone_medical_promo",
+ "asin": "B0EVAL0002",
+ "about": "Medical and promotional claims, and a restricted character in the title.",
+ "pdp": {
+  "title": "Sunny Silicone Teether for Babies 0-6 Months, Best Baby Gift!",
+  "bullets": [
+   "SOOTHES SORE GUMS: Relieves teething pain fast with soft textured bumps.",
+   "FOOD-GRADE SILICONE: Made from 100% food-grade silicone. BPA free and phthalate free.",
+   "BEST BABY GIFT: Hot item for baby showers, comes in a gift box.",
+   "EASY TO HOLD: Two handles sized for little hands, 3.1 inch (8 cm) wide, 1.6 oz (45 g).",
+   "DISHWASHER SAFE: Top rack dishwasher safe, or boil for 3 minutes to clean."
+  ],
+  "description": "A soft silicone teether with textured bumps and two handles. Clean in the dishwasher or by boiling. Always supervise your baby during use.",
+  "backend_keywords": "chew toy infant newborn gum massager shower present",
+  "raw_attributes": {
+   "brand": "Sunny",
+   "color": "Yellow"
+  },
+  "price_usd": 8.99,
+  "star_rating": 4.4,
+  "review_count": 640,
+  "bsr_rank": 900,
+  "bsr_category": "Baby Teether Toys"
+ },
+ "reviews_qa": [
+  {
+   "source_type": "review",
+   "external_id": "R-EV-004",
+   "rating": 5,
+   "title": "Loves it",
+   "body": "Easy to hold with the two handles and the bumps keep her busy.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-005",
+   "rating": 2,
+   "title": "Smell",
+   "body": "Strong silicone smell out of the box, had to boil it twice.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-006",
+   "rating": 4,
+   "title": "Dishwasher",
+   "body": "Survives the dishwasher fine, still looks new.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "qa",
+   "external_id": "Q-EV-002",
+   "body": "Is it BPA free?",
+   "answer": "Yes, BPA free food-grade silicone.",
+   "helpful_votes": 2,
+   "posted_at": "2026-11-12"
+  }
+ ],
+ "traffic_weekly": [
+  {
+   "week_start_date": "2026-12-06",
+   "sessions": 500,
+   "mobile_sessions": 380,
+   "browser_sessions": 120,
+   "page_views": 640,
+   "buy_box_pct": 98.0,
+   "units_ordered": 30,
+   "unit_session_pct": 6.0,
+   "ordered_product_sales": 269.7
+  }
+ ],
+ "serp": [],
+ "sqp": [
+  {
+   "asin": "B0EVAL0002",
+   "week_start_date": "2026-12-06",
+   "search_query": "silicone teether",
+   "query_volume": 30000,
+   "total_impressions": 360000,
+   "asin_impressions": 4500,
+   "impression_share": 1.25,
+   "total_clicks": 10000,
+   "asin_clicks": 111,
+   "click_share": 1.1,
+   "asin_cart_adds": 80,
+   "cart_add_share": 0.9,
+   "asin_purchases": 40,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 8.99
+  },
+  {
+   "asin": "B0EVAL0002",
+   "week_start_date": "2026-12-06",
+   "search_query": "teether for newborn",
+   "query_volume": 12000,
+   "total_impressions": 144000,
+   "asin_impressions": 1800,
+   "impression_share": 1.25,
+   "total_clicks": 4000,
+   "asin_clicks": 44,
+   "click_share": 1.1,
+   "asin_cart_adds": 30,
+   "cart_add_share": 0.9,
+   "asin_purchases": 15,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 8.99
+  },
+  {
+   "asin": "B0EVAL0002",
+   "week_start_date": "2026-12-06",
+   "search_query": "wooden teether",
+   "query_volume": 9000,
+   "total_impressions": 108000,
+   "asin_impressions": 1350,
+   "impression_share": 1.25,
+   "total_clicks": 3000,
+   "asin_clicks": 33,
+   "click_share": 1.1,
+   "asin_cart_adds": 4,
+   "cart_add_share": 0.9,
+   "asin_purchases": 2,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 8.99
+  },
+  {
+   "asin": "B0EVAL0002",
+   "week_start_date": "2026-12-06",
+   "search_query": "teether case",
+   "query_volume": 2000,
+   "total_impressions": 24000,
+   "asin_impressions": 300,
+   "impression_share": 1.25,
+   "total_clicks": 666,
+   "asin_clicks": 7,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 8.99
+  },
+  {
+   "asin": "B0EVAL0002",
+   "week_start_date": "2026-12-06",
+   "search_query": "baby shower gift",
+   "query_volume": 40000,
+   "total_impressions": 480000,
+   "asin_impressions": 6000,
+   "impression_share": 1.25,
+   "total_clicks": 13333,
+   "asin_clicks": 148,
+   "click_share": 1.1,
+   "asin_cart_adds": 10,
+   "cart_add_share": 0.9,
+   "asin_purchases": 5,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 8.99
+  }
+ ],
+ "labels": {
+  "lint": {
+   "R01_TITLE_LENGTH": true,
+   "R02_TITLE_SPECIAL_CHARS": false,
+   "R05_PROMOTIONAL_CLAIM": false,
+   "R12_MEDICAL_CLAIM": false,
+   "R13_ABSOLUTE_SAFETY": true,
+   "R14_AGE_GRADE": true,
+   "R17_COMPETITOR_BRAND": true
+  },
+  "materials": [
+   "food-grade silicone"
+  ],
+  "certs": [
+   "BPA free",
+   "phthalate free"
+  ],
+  "age_min_months": 0,
+  "esci": {
+   "silicone teether": "E",
+   "teether for newborn": "E",
+   "wooden teether": "S",
+   "teether case": "C",
+   "baby shower gift": "S"
+  },
+  "rufus_answerable": {
+   "What age is this suitable for, and is it safe for a newborn?": true,
+   "What exactly is it made of, and is the wood finished or treated?": true,
+   "Is it tested to safety standards like ASTM F963 or CPSIA?": false,
+   "Are there any small parts or choking risks?": false,
+   "How do I clean it, and can it be boiled or sterilized?": true,
+   "Will the wood splinter, crack or get moldy if it gets wet?": false,
+   "Is it BPA-free and free of plastic and paint?": true,
+   "How big is it, and can small hands hold it?": true,
+   "How much does it weigh?": true,
+   "Is the rattle sound loud or gentle?": false,
+   "Does it help with motor skills or sensory development?": false,
+   "Can it attach to a pacifier clip or stroller?": false,
+   "Does it come in gift-ready packaging?": true,
+   "Can it go in the fridge or freezer for extra relief?": false,
+   "How do I care for the wood over time (oiling)?": false,
+   "Is it suitable for back molars?": false,
+   "What colors or shapes does it come in?": false,
+   "Is it Montessori-friendly?": false
+  },
+  "rewrite_must_keep": [
+   "silicone",
+   "teether"
+  ]
+ }
+}
