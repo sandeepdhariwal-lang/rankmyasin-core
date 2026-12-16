@@ -96,6 +96,12 @@ Evaluation set (`tests/evals/`, run with `python -m scripts.run_evals` on the lo
 - When a change is meant to move the scores, run `python -m scripts.run_evals --write-baseline` and commit `baseline.json`, so the new numbers show in the pull request for review.
 - In `LLM_MODE=fixture` the scores measure the rule-based stand-ins and the code's own checks, and they're the same on every run. The weekly live evaluation scores real Gemini output against the same labels.
 
+Fact-sheet exam (`tests/evals/flower_exam/`, run with `python -m scripts.flower_exam`; no database):
+- Real data for one product, the Flower teether B0DH4KZMP5: the seller's verified fact sheet, the listing on 15 Dec 2026 ("before"), the proposed edits ("after"), and what Amazon's shopping assistant told shoppers on 15 Dec.
+- 17 buyer questions, each multiple choice: the answer from the fact sheet, two wrong answers, and "doesn't say". Asked three ways: closed book, from the listing (copy plus catalog), and from the fact sheet. Each answer counts as correct, not sure or wrong; "wrong" means the listing leads an assistant to a false fact.
+- Listing-before results are compared with Amazon's recorded answers, to measure whether the exam predicts what Amazon says. Before vs after shows whether the edits close the gaps.
+- `.github/workflows/fact-exam.yml` runs it with live Gemini weekly and on pull requests that change it (USD 0.25 budget, `GEMINI_API_KEY_CI`). Unit tests use a word-overlap stand-in.
+
 CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests, both smoke tests and the evaluation set on every pull request and push to main, with no secrets. It also runs every night at 03:00 IST on main, to catch breakage from new package versions, Supabase images or GitHub's runner; GitHub emails the repository owner when a scheduled run fails. Each run keeps the evaluation scores as the `eval-report-fixture` artifact for 30 days.
 
 After-deploy check (`.github/workflows/post-deploy.yml`) runs when Railway reports a successful production deploy to GitHub. It reads the web service's `/health` page for up to 5 minutes, until the page shows the deployed commit with the database and Redis reachable. It only sends `GET /health`, with no token.
