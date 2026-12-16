@@ -1,0 +1,75 @@
+# Runs one listing-push step against the production API when ops/listing/request.json is pushed
+# to an ops/listing-* branch, and commits the API's answer back as ops/listing/result.json.
+#
+# Needs: repository secret API_TOKEN (the web service's API_TOKEN) and repository variable
+# PRODUCTION_URL (the web service's public address).
+#
+# request.json actions:
+#   {"action": "live", "asin": "..."}                                  read the listing (no change)
+#   {"action": "preview", "asin": "...", "proposed": {...}, "note": ""} Amazon VALIDATION_PREVIEW (no change)
+#   {"action": "approve", "change_id": "...", "approved_by": "...", "confirm_asin": "..."}  LIVE push
+#   {"action": "readback", "change_id": "..."}                          confirm what Amazon shows
+# "approve" is the only action that changes the live listing. Commit it only on the seller's
+# explicit approval of that change's previewed before/after.
+name: Listing ops
+
+on:
+  push:
+    branches: ["ops/listing-*"]
+    paths: ["ops/listing/request.json"]
+
+concurrency:
+  group: listing-ops-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API: ${{ vars.PRODUCTION_URL }}
+      TOKEN: ${{ secrets.API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Call the API
+        run: |
+          set -u
+          out=ops/listing/result.json
+          if [ -z "$API" ] || [ -z "$TOKEN" ]; then
+            jq -n --arg api "${API:+set}" --arg tok "${TOKEN:+set}" \
+              '{error: "missing configuration", PRODUCTION_URL: ($api // "") , API_TOKEN: ($tok // "")}' > "$out"
+          else
+            req=ops/listing/request.json
+            action=$(jq -r .action "$req")
+            base="${API%/}"
+            call() { # method path [body]
+              if [ $# -eq 3 ]; then
+                curl -sS -o body.json -w '%{http_code}' -X "$1" "$base$2" -H "Authorization: Bearer $TOKEN" \
+                  -H 'Content-Type: application/json' --data "$3"
+              else
+                curl -sS -o body.json -w '%{http_code}' -X "$1" "$base$2" -H "Authorization: Bearer $TOKEN"
+              fi
+            }
+            case "$action" in
+              live)     code=$(call GET "/asins/$(jq -r .asin "$req")/listing/live") ;;
+              preview)  code=$(call POST "/asins/$(jq -r .asin "$req")/listing/changes" "$(jq -c '{proposed, note}' "$req")") ;;
+              approve)  code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/approve" \
+                                 "$(jq -c '{approved_by, confirm_asin}' "$req")") ;;
+              readback) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/readback") ;;
+              *)        code=0; echo '{"detail":"unknown action"}' > body.json ;;
+            esac
+            jq -n --arg action "$action" --arg code "$code" --arg sha "$GITHUB_SHA" --slurpfile b body.json \
+              '{action: $action, http_status: ($code|tonumber), request_commit: $sha, response: $b[0]}' > "$out" \
+              || jq -n --arg action "$action" --arg code "$code" --rawfile b body.json \
+                   '{action: $action, http_status: ($code|tonumber), response_text: $b}' > "$out"
+          fi
+          cat "$out"
+      - name: Commit the result
+        run: |
+          git config user.name "listing-ops"
+          git config user.email "listing-ops@users.noreply.github.com"
+          git add ops/listing/result.json
+          git commit -m "listing-ops result" && git push
