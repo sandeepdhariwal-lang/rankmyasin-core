@@ -1,8 +1,33 @@
 {
   "action": "live",
-  "http_status": 401,
-  "request_commit": "34400d00096ee64bf818131996c1ea79bfea1240",
+  "http_status": 200,
+  "request_commit": "74f98f6aff5cd558801e06998938ab5ba02c77fc",
   "response": {
-    "detail": "invalid or missing bearer token"
+    "asin": "B0HKMRS71L",
+    "sku": "SQ_Tam",
+    "product_type": "BABY_RATTLE",
+    "skus_for_asin": [
+      "SQ_Tam"
+    ],
+    "current": {
+      "title": "HippoToys Wooden Baby Tambourine & Musical Rattle for Babies 6–12 Months",
+      "bullets": [
+        "100% UNPAINTED SOLID EUROPEAN BEECHWOOD: Precision-crafted from natural, satin-sanded hardwood with zero paints, stains, or plastic—safe for curious hands and mouths.",
+        "SECURELY ENCLOSED METAL CHIMES (<65 dB GENTLE SOUND): Recessed jingles produce a warm, pleasant musical shimmer without harsh clatter or loose small parts, protecting sensitive infant ears.",
+        "MONTESSORI RHYTHM, FINGER ISOLATION & COORDINATION (6–12M): Lightweight circular edges frame encourages babies to shake, tap, and pass between hands to build bilateral coordination and cause-and-effect learning.",
+        "CPSIA, ASTM F963 & EN 71-3 SAFETY TESTED: Independently lab-verified splinter-free edges and tamper-resistant chime plates built for daily infant play.",
+        "GIFT-READY & SIMPLE WIPE-CLEAN CARE: for baby showers and first birthdays. Care: Wipe clean with a damp cloth and air dry only—do not soak or submerge in water."
+      ],
+      "description": "The HippoToys Wooden Baby Tambourine and Musical Rattle is a thoughtfully crafted Montessori sensory instrument and grasping toy designed for infants aged 6 to 12 months. Built from 100% unpainted, sustainably harvested solid European beechwood with a contrasting solid dark walnut center inlay, this two-tone hardwood toy showcases genuine wood grain with zero paints, stains, plastic, or silicone. Precision laser-engraved markings add clean, chemical-free visual detail, while three vertical center slots act as ergonomic finger holds that help sitting and grasping babies practice palmar grip, finger isolation, bilateral coordination, and transferring objects from hand to hand. Inside the smooth, satin-sanded wooden frame, securely recessed polished metal tambourine plates produce a soft, warm musical chime under 65 dB—rewarding movement with calm cause-and-effect auditory feedback and sound localization without batteries or harsh plastic clatter. Measuring a compact 2.5 inches wide by 3.0 inches high with a slim 0.5-inch profile and weighing just 50 grams, it is lightweight enough for tiny hands to shake comfortably and safe for daily mouth exploration, independently tested to CPSIA, ASTM F963, and EN 71-3 infant safety standards. Part of the HippoToys natural hardwood developmental collection—alongside our Flower Teether, Bee Rattle, and Heart Teether—each tambourine arrives in evergreen keepsake gift packaging ideal for baby showers and first birthdays. For simple care and lasting wood integrity, wipe the surface gently with a clean damp cloth and air dry at room temperature; never soak, submerge in water, place in a dishwasher, or expose to steam sterilizer heat.",
+      "backend_keywords": "6 7 8 9 10 11 12 month old baby boy girl first birthday gift shower registry montessori sensory musical instrument gentle chime percussion rattle non toxic unpainted hardwood",
+      "item_highlights": "Unpainted Solid Beech and Walnut wood Montessori Rhythm & Sensory Toy, Gentle Chime Sound, 1st Birthday & Baby Shower Gift",
+      "age_range_description": "6 t o12 months",
+      "care_instructions": [
+        "WIPE CLEAN ONLY – Easily maintain with a soft, damp cloth for quick and gentle cleaning.",
+        "NO SOAKING OR DISHWASHER – Keep wood strong and beautiful by avoiding submersion, dishwashers, or sterilizers.",
+        "AVOID HARSH CLEANERS – Skip alcohol, bleach, and chemical wipes to protect the natural wood finish.",
+        "RECONDITION OCCASIONALLY – Refresh with food-grade oil or beeswax 2–3 times a year."
+      ]
+    }
   }
 }
