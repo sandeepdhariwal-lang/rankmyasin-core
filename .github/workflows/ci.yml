@@ -45,6 +45,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The local Supabase stack listens on 54320-54329, which sits inside Linux's
+      # ephemeral port range. An outgoing connection (for example an image pull) can
+      # take 54322 just before the database binds it and fail `supabase db start`.
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
