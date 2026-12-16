@@ -9,6 +9,7 @@
 #   {"action": "preview", "asin": "...", "proposed": {...}, "note": ""} Amazon VALIDATION_PREVIEW (no change)
 #   {"action": "approve", "change_id": "...", "approved_by": "...", "confirm_asin": "..."}  LIVE push
 #   {"action": "readback", "change_id": "..."}                          confirm what Amazon shows
+#   {"action": "get", "path": "/product-types/TEETHER/definition"}       any read-only GET
 # "approve" is the only action that changes the live listing. Commit it only on the seller's
 # explicit approval of that change's previewed before/after.
 name: Listing ops
@@ -58,6 +59,8 @@ jobs:
               preview)  code=$(call POST "/asins/$(jq -r .asin "$req")/listing/changes" "$(jq -c '{proposed, note}' "$req")") ;;
               approve)  code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/approve" \
                                  "$(jq -c '{approved_by, confirm_asin}' "$req")") ;;
+              get)      path=$(jq -r .path "$req")   # read-only GET of an API path
+                        case "$path" in /*) code=$(call GET "$path") ;; *) code=0; echo '{"detail":"path must start with /"}' > body.json ;; esac ;;
               readback) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/readback") ;;
               *)        code=0; echo '{"detail":"unknown action"}' > body.json ;;
             esac

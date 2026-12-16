@@ -295,6 +295,26 @@ async def live_listing(asin: str):
             "skus_for_asin": found["skus_for_asin"], "current": found["current"]}
 
 
+@app.get("/asins/{asin}/listing/attributes", dependencies=[Depends(require_token)])
+async def listing_attributes(asin: str):
+    """Read-only: every attribute Amazon holds on your listing for this ASIN, as Amazon returns it."""
+    row = await _own_asin_row(asin)
+    try:
+        found = await _pusher().find(row["asin"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"],
+            "attributes": found["attributes"]}
+
+
+@app.get("/product-types/{product_type}/definition", dependencies=[Depends(require_token)])
+async def product_type_definition(product_type: str,
+                                  requirements: Literal["LISTING", "LISTING_PRODUCT_ONLY", "LISTING_OFFER_ONLY"] = "LISTING"):
+    """Read-only: Amazon's attribute definitions (JSON Schema) for a product type, e.g. TEETHER."""
+    from app.listing_push import product_type_definition as ptd
+    return await ptd(_pusher(), product_type.upper(), requirements)
+
+
 class ListingChangeBody(BaseModel):
     proposed: dict = Field(description="fields to change: title, bullets, description, backend_keywords, "
                                        "item_highlights, age_range_description, care_instructions")
