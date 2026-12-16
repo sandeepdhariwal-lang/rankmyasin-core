@@ -1,0 +1,98 @@
+{
+ "aggregate": {
+  "completed": 6,
+  "cosmo_verbatim": 100.0,
+  "cost_usd": 0.238181,
+  "entity_recall": 100.0,
+  "esci_agreement": 86.67,
+  "lint_accuracy": 100.0,
+  "rewrite_keep": 100.0,
+  "rewrites_saved": 1,
+  "rufus_agreement": 77.78,
+  "rufus_grounding": 40.74
+ },
+ "cases": {
+  "bare_bamboo": {
+   "cosmo_invalid": [],
+   "cosmo_verbatim": 100.0,
+   "cost_usd": 0.038164,
+   "entity_recall": 100.0,
+   "esci_agreement": 100.0,
+   "esci_missing": [],
+   "lint_accuracy": 100.0,
+   "rewrite_saved": false,
+   "rufus_agreement": 100.0,
+   "rufus_grounding": 5.56,
+   "status": "completed"
+  },
+  "clean_maple_ring": {
+   "cosmo_invalid": [],
+   "cosmo_verbatim": 100.0,
+   "cost_usd": 0.028844,
+   "entity_recall": 100.0,
+   "esci_agreement": 60.0,
+   "esci_missing": [],
+   "lint_accuracy": 100.0,
+   "rewrite_keep": 100.0,
+   "rewrite_lint_errors": 0,
+   "rewrite_retention_pct": 100.0,
+   "rewrite_saved": true,
+   "rufus_agreement": 72.22,
+   "rufus_grounding": 61.11,
+   "status": "completed"
+  },
+  "cooling_caps_emoji": {
+   "cosmo_invalid": [],
+   "cosmo_verbatim": 100.0,
+   "cost_usd": 0.041167,
+   "entity_recall": 100.0,
+   "esci_agreement": 80.0,
+   "esci_missing": [],
+   "lint_accuracy": 100.0,
+   "rewrite_saved": false,
+   "rufus_agreement": 66.67,
+   "rufus_grounding": 44.44,
+   "status": "completed"
+  },
+  "rattle_small_parts": {
+   "cosmo_invalid": [],
+   "cosmo_verbatim": 100.0,
+   "cost_usd": 0.039251,
+   "entity_recall": 100.0,
+   "esci_agreement": 80.0,
+   "esci_missing": [],
+   "lint_accuracy": 100.0,
+   "rewrite_saved": false,
+   "rufus_agreement": 83.33,
+   "rufus_grounding": 44.44,
+   "status": "completed"
+  },
+  "rubber_conflicting_ages_competitor": {
+   "cosmo_invalid": [],
+   "cosmo_verbatim": 100.0,
+   "cost_usd": 0.041975,
+   "entity_recall": 100.0,
+   "esci_agreement": 100.0,
+   "esci_missing": [],
+   "lint_accuracy": 100.0,
+   "rewrite_saved": false,
+   "rufus_agreement": 83.33,
+   "rufus_grounding": 38.89,
+   "status": "completed"
+  },
+  "silicone_medical_promo": {
+   "cosmo_invalid": [],
+   "cosmo_verbatim": 100.0,
+   "cost_usd": 0.04878,
+   "entity_recall": 100.0,
+   "esci_agreement": 100.0,
+   "esci_missing": [],
+   "lint_accuracy": 100.0,
+   "rewrite_saved": false,
+   "rufus_agreement": 61.11,
+   "rufus_grounding": 50.0,
+   "status": "completed"
+  }
+ },
+ "llm_mode": "fixture"
+}

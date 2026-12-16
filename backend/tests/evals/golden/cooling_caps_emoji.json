@@ -1,0 +1,223 @@
+{
+ "_note": "MADE-UP evaluation case. Not real Amazon or seller data.",
+ "case": "cooling_caps_emoji",
+ "asin": "B0EVAL0005",
+ "about": "An all-caps word in the title and an emoji in a bullet.",
+ "pdp": {
+  "title": "Frosty COOLING Silicone Teether, Fridge Safe, for Babies 4+ Months",
+  "bullets": [
+   "✅ FRIDGE SAFE: Chill in the fridge for 20 minutes before use. Do not freeze.",
+   "WATER-FREE: Solid food-grade silicone with no liquid inside.",
+   "TESTED: BPA free, tested to ASTM F963.",
+   "GRIP: A 2.8 inch (7 cm) ring that is easy to hold.",
+   "CARE: Wash with warm soapy water or on the top rack of the dishwasher."
+  ],
+  "description": "A solid silicone ring that can be chilled in the fridge. Always supervise your baby during use.",
+  "backend_keywords": "cold chilled frozen infant gum chew",
+  "raw_attributes": {
+   "brand": "Frosty",
+   "color": "Blue"
+  },
+  "price_usd": 9.49,
+  "star_rating": 4.3,
+  "review_count": 210,
+  "bsr_rank": 3100,
+  "bsr_category": "Baby Teether Toys"
+ },
+ "reviews_qa": [
+  {
+   "source_type": "review",
+   "external_id": "R-EV-013",
+   "rating": 5,
+   "title": "Cold is great",
+   "body": "Chilled in the fridge it keeps her happy for a while.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-014",
+   "rating": 3,
+   "title": "Gets warm fast",
+   "body": "Only stays cold a few minutes.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-015",
+   "rating": 4,
+   "title": "Easy to clean",
+   "body": "Goes in the dishwasher fine.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "qa",
+   "external_id": "Q-EV-005",
+   "body": "Can I freeze it?",
+   "answer": "No, fridge only.",
+   "helpful_votes": 2,
+   "posted_at": "2026-11-12"
+  }
+ ],
+ "traffic_weekly": [
+  {
+   "week_start_date": "2026-12-06",
+   "sessions": 500,
+   "mobile_sessions": 380,
+   "browser_sessions": 120,
+   "page_views": 640,
+   "buy_box_pct": 98.0,
+   "units_ordered": 30,
+   "unit_session_pct": 6.0,
+   "ordered_product_sales": 284.7
+  }
+ ],
+ "serp": [],
+ "sqp": [
+  {
+   "asin": "B0EVAL0005",
+   "week_start_date": "2026-12-06",
+   "search_query": "cooling teether",
+   "query_volume": 6000,
+   "total_impressions": 72000,
+   "asin_impressions": 900,
+   "impression_share": 1.25,
+   "total_clicks": 2000,
+   "asin_clicks": 22,
+   "click_share": 1.1,
+   "asin_cart_adds": 36,
+   "cart_add_share": 0.9,
+   "asin_purchases": 18,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 9.49
+  },
+  {
+   "asin": "B0EVAL0005",
+   "week_start_date": "2026-12-06",
+   "search_query": "fridge teether",
+   "query_volume": 1500,
+   "total_impressions": 18000,
+   "asin_impressions": 225,
+   "impression_share": 1.25,
+   "total_clicks": 500,
+   "asin_clicks": 5,
+   "click_share": 1.1,
+   "asin_cart_adds": 10,
+   "cart_add_share": 0.9,
+   "asin_purchases": 5,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 9.49
+  },
+  {
+   "asin": "B0EVAL0005",
+   "week_start_date": "2026-12-06",
+   "search_query": "teething toy",
+   "query_volume": 22000,
+   "total_impressions": 264000,
+   "asin_impressions": 3300,
+   "impression_share": 1.25,
+   "total_clicks": 7333,
+   "asin_clicks": 81,
+   "click_share": 1.1,
+   "asin_cart_adds": 18,
+   "cart_add_share": 0.9,
+   "asin_purchases": 9,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 9.49
+  },
+  {
+   "asin": "B0EVAL0005",
+   "week_start_date": "2026-12-06",
+   "search_query": "wooden teether",
+   "query_volume": 9000,
+   "total_impressions": 108000,
+   "asin_impressions": 1350,
+   "impression_share": 1.25,
+   "total_clicks": 3000,
+   "asin_clicks": 33,
+   "click_share": 1.1,
+   "asin_cart_adds": 2,
+   "cart_add_share": 0.9,
+   "asin_purchases": 1,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 9.49
+  },
+  {
+   "asin": "B0EVAL0005",
+   "week_start_date": "2026-12-06",
+   "search_query": "baby bottle",
+   "query_volume": 60000,
+   "total_impressions": 720000,
+   "asin_impressions": 9000,
+   "impression_share": 1.25,
+   "total_clicks": 20000,
+   "asin_clicks": 222,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 9.49
+  }
+ ],
+ "labels": {
+  "lint": {
+   "R04_TITLE_ALL_CAPS": false,
+   "R08_EMOJI_SYMBOLS": false,
+   "R01_TITLE_LENGTH": true,
+   "R12_MEDICAL_CLAIM": true,
+   "R14_AGE_GRADE": true,
+   "R05_PROMOTIONAL_CLAIM": true
+  },
+  "materials": [
+   "food-grade silicone"
+  ],
+  "certs": [
+   "BPA free",
+   "ASTM F963"
+  ],
+  "age_min_months": 4,
+  "esci": {
+   "cooling teether": "E",
+   "fridge teether": "E",
+   "teething toy": "E",
+   "wooden teether": "S",
+   "baby bottle": "I"
+  },
+  "rufus_answerable": {
+   "What age is this suitable for, and is it safe for a newborn?": true,
+   "What exactly is it made of, and is the wood finished or treated?": true,
+   "Is it tested to safety standards like ASTM F963 or CPSIA?": true,
+   "Are there any small parts or choking risks?": false,
+   "How do I clean it, and can it be boiled or sterilized?": true,
+   "Will the wood splinter, crack or get moldy if it gets wet?": false,
+   "Is it BPA-free and free of plastic and paint?": true,
+   "How big is it, and can small hands hold it?": true,
+   "How much does it weigh?": false,
+   "Is the rattle sound loud or gentle?": false,
+   "Does it help with motor skills or sensory development?": false,
+   "Can it attach to a pacifier clip or stroller?": false,
+   "Does it come in gift-ready packaging?": false,
+   "Can it go in the fridge or freezer for extra relief?": true,
+   "How do I care for the wood over time (oiling)?": false,
+   "Is it suitable for back molars?": false,
+   "What colors or shapes does it come in?": false,
+   "Is it Montessori-friendly?": false
+  },
+  "rewrite_must_keep": [
+   "cooling",
+   "teether",
+   "fridge"
+  ]
+ }
+}

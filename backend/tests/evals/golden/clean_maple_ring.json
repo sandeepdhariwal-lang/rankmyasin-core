@@ -1,0 +1,228 @@
+{
+ "_note": "MADE-UP evaluation case. Not real Amazon or seller data.",
+ "case": "clean_maple_ring",
+ "asin": "B0EVAL0001",
+ "about": "A compliant listing: every lint rule should pass.",
+ "pdp": {
+  "title": "Nordwood Maple Teething Ring for Babies 3+ Months, Untreated Wood",
+  "bullets": [
+   "MAPLE WOOD RING: Solid North American maple, sanded smooth and left untreated, with no oils or varnish.",
+   "SIZED FOR SMALL HANDS: The 2.5 inch (6.4 cm) ring weighs 1.1 oz (31 g), light enough for babies 3 months and up to grip.",
+   "SAFETY TESTED: Tested to ASTM F963 and CPSIA by an independent lab.",
+   "SIMPLE CARE: Wipe with a damp cloth and air dry. Do not soak or put in the dishwasher.",
+   "ONE PIECE: Turned from a single piece of wood with no glue, paint or loose parts."
+  ],
+  "description": "A plain maple ring for chewing and grasping. Wipe clean with a damp cloth and let it air dry. Always supervise your baby during use and inspect the ring before each use.",
+  "backend_keywords": "grasping toy montessori chew ring infant hardwood natural",
+  "raw_attributes": {
+   "brand": "Nordwood",
+   "color": "Natural",
+   "manufacturer_min_age_months": 3
+  },
+  "price_usd": 11.99,
+  "star_rating": 4.7,
+  "review_count": 120,
+  "bsr_rank": 5200,
+  "bsr_category": "Baby Teether Toys"
+ },
+ "reviews_qa": [
+  {
+   "source_type": "review",
+   "external_id": "R-EV-001",
+   "rating": 5,
+   "title": "Simple and solid",
+   "body": "Smooth wood, my 5 month old chews it all day and holds it easily.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-002",
+   "rating": 4,
+   "title": "Nice ring",
+   "body": "Good size for little hands. Wish it came in a gift box.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-003",
+   "rating": 3,
+   "title": "A bit plain",
+   "body": "It's just a ring, hard to clean the inside edge after drool dries.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "qa",
+   "external_id": "Q-EV-001",
+   "body": "Can I put it in the freezer?",
+   "answer": "We don't recommend freezing wood.",
+   "helpful_votes": 2,
+   "posted_at": "2026-11-12"
+  }
+ ],
+ "traffic_weekly": [
+  {
+   "week_start_date": "2026-12-06",
+   "sessions": 500,
+   "mobile_sessions": 380,
+   "browser_sessions": 120,
+   "page_views": 640,
+   "buy_box_pct": 98.0,
+   "units_ordered": 30,
+   "unit_session_pct": 6.0,
+   "ordered_product_sales": 359.7
+  }
+ ],
+ "serp": [],
+ "sqp": [
+  {
+   "asin": "B0EVAL0001",
+   "week_start_date": "2026-12-06",
+   "search_query": "wooden teething ring",
+   "query_volume": 9000,
+   "total_impressions": 108000,
+   "asin_impressions": 1350,
+   "impression_share": 1.25,
+   "total_clicks": 3000,
+   "asin_clicks": 33,
+   "click_share": 1.1,
+   "asin_cart_adds": 36,
+   "cart_add_share": 0.9,
+   "asin_purchases": 18,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 11.99
+  },
+  {
+   "asin": "B0EVAL0001",
+   "week_start_date": "2026-12-06",
+   "search_query": "maple teether",
+   "query_volume": 1200,
+   "total_impressions": 14400,
+   "asin_impressions": 180,
+   "impression_share": 1.25,
+   "total_clicks": 400,
+   "asin_clicks": 4,
+   "click_share": 1.1,
+   "asin_cart_adds": 12,
+   "cart_add_share": 0.9,
+   "asin_purchases": 6,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 11.99
+  },
+  {
+   "asin": "B0EVAL0001",
+   "week_start_date": "2026-12-06",
+   "search_query": "silicone teether",
+   "query_volume": 30000,
+   "total_impressions": 360000,
+   "asin_impressions": 4500,
+   "impression_share": 1.25,
+   "total_clicks": 10000,
+   "asin_clicks": 111,
+   "click_share": 1.1,
+   "asin_cart_adds": 8,
+   "cart_add_share": 0.9,
+   "asin_purchases": 4,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 11.99
+  },
+  {
+   "asin": "B0EVAL0001",
+   "week_start_date": "2026-12-06",
+   "search_query": "teether clip",
+   "query_volume": 8000,
+   "total_impressions": 96000,
+   "asin_impressions": 1200,
+   "impression_share": 1.25,
+   "total_clicks": 2666,
+   "asin_clicks": 29,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 11.99
+  },
+  {
+   "asin": "B0EVAL0001",
+   "week_start_date": "2026-12-06",
+   "search_query": "baby bath toy",
+   "query_volume": 15000,
+   "total_impressions": 180000,
+   "asin_impressions": 2250,
+   "impression_share": 1.25,
+   "total_clicks": 5000,
+   "asin_clicks": 55,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 11.99
+  }
+ ],
+ "labels": {
+  "lint": {
+   "R01_TITLE_LENGTH": true,
+   "R02_TITLE_SPECIAL_CHARS": true,
+   "R03_TITLE_WORD_REPEAT": true,
+   "R05_PROMOTIONAL_CLAIM": true,
+   "R12_MEDICAL_CLAIM": true,
+   "R13_ABSOLUTE_SAFETY": true,
+   "R14_AGE_GRADE": true,
+   "R15_CHOKING_WARNING": true,
+   "R16_KEYWORD_STUFFING": true,
+   "R17_COMPETITOR_BRAND": true
+  },
+  "materials": [
+   "maple"
+  ],
+  "certs": [
+   "ASTM F963",
+   "CPSIA"
+  ],
+  "age_min_months": 3,
+  "esci": {
+   "wooden teething ring": "E",
+   "maple teether": "E",
+   "silicone teether": "S",
+   "teether clip": "C",
+   "baby bath toy": "I"
+  },
+  "rufus_answerable": {
+   "What age is this suitable for, and is it safe for a newborn?": true,
+   "What exactly is it made of, and is the wood finished or treated?": true,
+   "Is it tested to safety standards like ASTM F963 or CPSIA?": true,
+   "Are there any small parts or choking risks?": true,
+   "How do I clean it, and can it be boiled or sterilized?": true,
+   "Will the wood splinter, crack or get moldy if it gets wet?": false,
+   "Is it BPA-free and free of plastic and paint?": true,
+   "How big is it, and can small hands hold it?": true,
+   "How much does it weigh?": true,
+   "Is the rattle sound loud or gentle?": false,
+   "Does it help with motor skills or sensory development?": false,
+   "Can it attach to a pacifier clip or stroller?": false,
+   "Does it come in gift-ready packaging?": false,
+   "Can it go in the fridge or freezer for extra relief?": false,
+   "How do I care for the wood over time (oiling)?": false,
+   "Is it suitable for back molars?": false,
+   "What colors or shapes does it come in?": false,
+   "Is it Montessori-friendly?": false
+  },
+  "rewrite_must_keep": [
+   "teething",
+   "ring",
+   "maple"
+  ]
+ }
+}

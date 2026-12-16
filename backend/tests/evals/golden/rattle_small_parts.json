@@ -1,0 +1,220 @@
+{
+ "_note": "MADE-UP evaluation case. Not real Amazon or seller data.",
+ "case": "rattle_small_parts",
+ "asin": "B0EVAL0004",
+ "about": "Removable beads with no choking hazard warning.",
+ "pdp": {
+  "title": "Beadly Beechwood Rattle with Cotton Ribbon, Baby Toy for 6+ Months",
+  "bullets": [
+   "BEECHWOOD RATTLE: A beechwood ring with three removable beads that make a soft rattle sound.",
+   "COTTON RIBBON: An organic cotton ribbon tied to the ring for grasping.",
+   "AGE: For babies 6 months and up.",
+   "SIZE: 3.5 inch (9 cm) across, weighs 2 oz (57 g).",
+   "CARE: Wipe the wood with a damp cloth; hand wash the ribbon."
+  ],
+  "description": "A wooden rattle with beads that slide along the ring. Wipe clean and air dry.",
+  "backend_keywords": "shaker sensory grasping montessori infant",
+  "raw_attributes": {
+   "brand": "Beadly",
+   "color": "Natural"
+  },
+  "price_usd": 13.49,
+  "star_rating": 4.5,
+  "review_count": 60,
+  "bsr_rank": 15000,
+  "bsr_category": "Baby Rattles"
+ },
+ "reviews_qa": [
+  {
+   "source_type": "review",
+   "external_id": "R-EV-010",
+   "rating": 5,
+   "title": "Lovely sound",
+   "body": "Soft rattle sound, not too loud.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-011",
+   "rating": 1,
+   "title": "Bead came off",
+   "body": "One of the beads came off the ring after a week. Scary.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "review",
+   "external_id": "R-EV-012",
+   "rating": 4,
+   "title": "Pretty",
+   "body": "Looks nice, ribbon got dirty fast.",
+   "helpful_votes": 3,
+   "verified_purchase": true,
+   "posted_at": "2026-11-10"
+  },
+  {
+   "source_type": "qa",
+   "external_id": "Q-EV-004",
+   "body": "Are the beads secure?",
+   "answer": "The beads are removable for cleaning.",
+   "helpful_votes": 2,
+   "posted_at": "2026-11-12"
+  }
+ ],
+ "traffic_weekly": [
+  {
+   "week_start_date": "2026-12-06",
+   "sessions": 500,
+   "mobile_sessions": 380,
+   "browser_sessions": 120,
+   "page_views": 640,
+   "buy_box_pct": 98.0,
+   "units_ordered": 30,
+   "unit_session_pct": 6.0,
+   "ordered_product_sales": 404.7
+  }
+ ],
+ "serp": [],
+ "sqp": [
+  {
+   "asin": "B0EVAL0004",
+   "week_start_date": "2026-12-06",
+   "search_query": "baby rattle",
+   "query_volume": 25000,
+   "total_impressions": 300000,
+   "asin_impressions": 3750,
+   "impression_share": 1.25,
+   "total_clicks": 8333,
+   "asin_clicks": 92,
+   "click_share": 1.1,
+   "asin_cart_adds": 44,
+   "cart_add_share": 0.9,
+   "asin_purchases": 22,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 13.49
+  },
+  {
+   "asin": "B0EVAL0004",
+   "week_start_date": "2026-12-06",
+   "search_query": "wooden rattle",
+   "query_volume": 6000,
+   "total_impressions": 72000,
+   "asin_impressions": 900,
+   "impression_share": 1.25,
+   "total_clicks": 2000,
+   "asin_clicks": 22,
+   "click_share": 1.1,
+   "asin_cart_adds": 24,
+   "cart_add_share": 0.9,
+   "asin_purchases": 12,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 13.49
+  },
+  {
+   "asin": "B0EVAL0004",
+   "week_start_date": "2026-12-06",
+   "search_query": "teether",
+   "query_volume": 50000,
+   "total_impressions": 600000,
+   "asin_impressions": 7500,
+   "impression_share": 1.25,
+   "total_clicks": 16666,
+   "asin_clicks": 185,
+   "click_share": 1.1,
+   "asin_cart_adds": 6,
+   "cart_add_share": 0.9,
+   "asin_purchases": 3,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 13.49
+  },
+  {
+   "asin": "B0EVAL0004",
+   "week_start_date": "2026-12-06",
+   "search_query": "musical crib mobile",
+   "query_volume": 14000,
+   "total_impressions": 168000,
+   "asin_impressions": 2100,
+   "impression_share": 1.25,
+   "total_clicks": 4666,
+   "asin_clicks": 51,
+   "click_share": 1.1,
+   "asin_cart_adds": 0,
+   "cart_add_share": 0.9,
+   "asin_purchases": 0,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 13.49
+  },
+  {
+   "asin": "B0EVAL0004",
+   "week_start_date": "2026-12-06",
+   "search_query": "rattle for 6 months",
+   "query_volume": 3000,
+   "total_impressions": 36000,
+   "asin_impressions": 450,
+   "impression_share": 1.25,
+   "total_clicks": 1000,
+   "asin_clicks": 11,
+   "click_share": 1.1,
+   "asin_cart_adds": 8,
+   "cart_add_share": 0.9,
+   "asin_purchases": 4,
+   "purchase_share": 0.8,
+   "median_query_price": 10.49,
+   "median_asin_price": 13.49
+  }
+ ],
+ "labels": {
+  "lint": {
+   "R01_TITLE_LENGTH": true,
+   "R15_CHOKING_WARNING": false,
+   "R14_AGE_GRADE": true,
+   "R12_MEDICAL_CLAIM": true,
+   "R05_PROMOTIONAL_CLAIM": true,
+   "R17_COMPETITOR_BRAND": true
+  },
+  "materials": [
+   "beechwood",
+   "organic cotton"
+  ],
+  "certs": [],
+  "age_min_months": 6,
+  "esci": {
+   "baby rattle": "E",
+   "wooden rattle": "E",
+   "teether": "S",
+   "musical crib mobile": "I",
+   "rattle for 6 months": "E"
+  },
+  "rufus_answerable": {
+   "What age is this suitable for, and is it safe for a newborn?": true,
+   "What exactly is it made of, and is the wood finished or treated?": false,
+   "Is it tested to safety standards like ASTM F963 or CPSIA?": false,
+   "Are there any small parts or choking risks?": false,
+   "How do I clean it, and can it be boiled or sterilized?": true,
+   "Will the wood splinter, crack or get moldy if it gets wet?": false,
+   "Is it BPA-free and free of plastic and paint?": false,
+   "How big is it, and can small hands hold it?": true,
+   "How much does it weigh?": true,
+   "Is the rattle sound loud or gentle?": true,
+   "Does it help with motor skills or sensory development?": false,
+   "Can it attach to a pacifier clip or stroller?": false,
+   "Does it come in gift-ready packaging?": false,
+   "Can it go in the fridge or freezer for extra relief?": false,
+   "How do I care for the wood over time (oiling)?": false,
+   "Is it suitable for back molars?": false,
+   "What colors or shapes does it come in?": false,
+   "Is it Montessori-friendly?": false
+  },
+  "rewrite_must_keep": [
+   "rattle",
+   "beechwood"
+  ]
+ }
+}
