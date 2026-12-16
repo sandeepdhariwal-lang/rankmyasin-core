@@ -1,39 +1,17 @@
 {
-  "action": "preview",
-  "http_status": 201,
-  "request_commit": "c6825072877b1581dad51b22bb552617f1372d40",
+  "action": "approve",
+  "http_status": 200,
+  "request_commit": "153b18da8bf5cb5010d4f49cdd4918b8c50d4e45",
   "response": {
     "change_id": "055f30ce-dd70-4aee-beab-947a579e78ba",
-    "status": "previewed",
-    "asin": "B0HKMRS71L",
-    "sku": "SQ_Tam",
-    "product_type": "BABY_RATTLE",
-    "amazon_preview_status": "VALID",
-    "issues": [],
-    "diff": [
-      {
-        "field": "bullets",
-        "before": [
-          "100% UNPAINTED SOLID EUROPEAN BEECHWOOD: Precision-crafted from natural, satin-sanded hardwood with zero paints, stains, or plastic—safe for curious hands and mouths.",
-          "SECURELY ENCLOSED METAL CHIMES (<65 dB GENTLE SOUND): Recessed jingles produce a warm, pleasant musical shimmer without harsh clatter or loose small parts, protecting sensitive infant ears.",
-          "MONTESSORI RHYTHM, FINGER ISOLATION & COORDINATION (6–12M): Lightweight circular edges frame encourages babies to shake, tap, and pass between hands to build bilateral coordination and cause-and-effect learning.",
-          "CPSIA, ASTM F963 & EN 71-3 SAFETY TESTED: Independently lab-verified splinter-free edges and tamper-resistant chime plates built for daily infant play.",
-          "GIFT-READY & SIMPLE WIPE-CLEAN CARE: for baby showers and first birthdays. Care: Wipe clean with a damp cloth and air dry only—do not soak or submerge in water."
-        ],
-        "after": [
-          "UNPAINTED SOLID BEECH & WALNUT HARDWOOD: Precision-crafted from natural, satin-sanded European beechwood with a solid dark walnut center inlay—zero paints, stains, or plastic, safe for curious hands and mouths.",
-          "SECURELY ENCLOSED METAL CHIMES (<65 dB GENTLE SOUND): Recessed jingles produce a warm, pleasant musical shimmer without harsh clatter or loose small parts, protecting sensitive infant ears.",
-          "MONTESSORI RHYTHM, FINGER ISOLATION & COORDINATION (6–12M): The lightweight round frame with smooth edges encourages babies to shake, tap, and pass it between hands, building bilateral coordination and cause-and-effect learning.",
-          "CPSIA, ASTM F963 & EN 71-3 SAFETY TESTED: Independently lab-verified splinter-free edges and tamper-resistant chime plates built for daily infant play.",
-          "GIFT-READY & SIMPLE WIPE-CLEAN CARE: Arrives in keepsake gift packaging for baby showers and first birthdays. Care: Wipe clean with a damp cloth and air dry only—do not soak or submerge in water."
-        ]
-      },
-      {
-        "field": "age_range_description",
-        "before": "6 t o12 months",
-        "after": "6 to 12 months"
-      }
-    ],
-    "next": "POST /listing-changes/055f30ce-dd70-4aee-beab-947a579e78ba/approve"
+    "status": "submitted",
+    "approved_by": "Sandeep",
+    "approved_at": "2026-12-16T10:00:29.255284+00:00",
+    "applied_at": "2026-12-16T10:00:29.255284+00:00",
+    "submit_response": {
+      "issues": [],
+      "status": "ACCEPTED",
+      "submissionId": "0f48efac79634713be551387088230b8"
+    }
   }
 }
