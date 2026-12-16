@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Literal
 from uuid import UUID
@@ -67,7 +68,9 @@ async def _asin_row(asin: str) -> dict:
 
 @app.get("/health")
 async def health():
-    out = {"status": "ok", "db": False, "redis": False, "llm_mode": s.LLM_MODE, "ingest_mode": s.INGEST_MODE}
+    out = {"status": "ok", "db": False, "redis": False, "llm_mode": s.LLM_MODE, "ingest_mode": s.INGEST_MODE,
+           # Railway sets this on deploys from GitHub; the after-deploy check matches it to the deployed commit
+           "commit": os.environ.get("RAILWAY_GIT_COMMIT_SHA") or None}
     try:
         async with app.state.engine.begin() as conn:
             await conn.execute(text("SELECT 1"))
