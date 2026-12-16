@@ -28,8 +28,7 @@ permissions:
 jobs:
   live-evals:
     runs-on: ubuntu-latest
-    # the first live run took 34 minutes, mostly waiting on the PRO_MODEL calls
-    timeout-minutes: 90
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: backend
