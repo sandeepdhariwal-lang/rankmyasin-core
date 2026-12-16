@@ -3,17 +3,24 @@ scored against their hand labels and compared with tests/evals/baseline.json.
 
   python -m scripts.run_evals                    # compare with the baseline; exit 1 on a regression
   python -m scripts.run_evals --write-baseline   # accept the current scores as the new baseline
+  python -m scripts.run_evals --report out.json  # also save this run's scores (same format as a baseline)
 
 Runs only against a local database (127.0.0.1 or localhost) with INGEST_MODE=fixture. In
 LLM_MODE=fixture nothing leaves the machine and the scores are deterministic. Each case is a
 pipeline_runs row with triggered_by='ci_eval' under a fresh tenant, and the whole run stops
 once its logged LLM cost passes EVAL_BUDGET_USD.
+
+LLM_MODE=live sends the made-up cases to Gemini (the weekly live-evals workflow). It is
+compared with tests/evals/baseline_live.json, with wider tolerances because live answers
+vary from run to run. Until that file exists, a live run only checks the hard failures
+(a failed run, an unknown COSMO relation, an unsafe saved rewrite) and reports its scores.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+import os
 import sys
 import tempfile
 import time
@@ -33,7 +40,7 @@ from app.pipeline import run_full_asin_pipeline
 from app.prompts import COSMO_RELATIONS
 
 EVALS = Path(__file__).resolve().parent.parent / "tests" / "evals"
-GOLDEN, BASELINE = EVALS / "golden", EVALS / "baseline.json"
+GOLDEN, BASELINE, BASELINE_LIVE = EVALS / "golden", EVALS / "baseline.json", EVALS / "baseline_live.json"
 
 # Aggregate scores (0-100) and how far each may fall below the baseline before the run fails.
 TOLERANCE_POINTS = {
@@ -46,6 +53,15 @@ TOLERANCE_POINTS = {
     "rewrite_keep": 5.0,
 }
 COST_TOLERANCE = 0.20  # cost per case may rise at most 20% above its baseline
+
+# Live Gemini answers vary between runs, so a live run gets more room before it fails.
+LIVE_TOLERANCE_POINTS = {k: (0.0 if k == "lint_accuracy" else max(10.0, 2 * v))
+                         for k, v in TOLERANCE_POINTS.items()}
+LIVE_COST_TOLERANCE = 0.50
+
+
+def baseline_path(llm_mode: str) -> Path:
+    return BASELINE_LIVE if llm_mode == "live" else BASELINE
 
 
 def load_cases(only: list[str] | None = None) -> list[dict]:
@@ -128,7 +144,11 @@ def aggregate(per_case: dict[str, dict]) -> dict[str, Any]:
 
 
 def compare(current: dict, baseline: dict) -> tuple[list[str], list[str]]:
-    """Returns (regressions, notes). Any regression fails the run."""
+    """Returns (regressions, notes). Any regression fails the run. An empty baseline checks
+    only the hard failures: a failed run, an unknown COSMO relation, an unsafe saved rewrite."""
+    live = current.get("llm_mode") == "live"
+    tolerance = LIVE_TOLERANCE_POINTS if live else TOLERANCE_POINTS
+    cost_tolerance = LIVE_COST_TOLERANCE if live else COST_TOLERANCE
     bad, notes = [], []
     cur_cases, base_cases = current["cases"], baseline.get("cases", {})
     for name, c in cur_cases.items():
@@ -145,18 +165,19 @@ def compare(current: dict, baseline: dict) -> tuple[list[str], list[str]]:
             notes.append(f"{name}: new case, not in the baseline")
             continue
         if b.get("rewrite_saved") and not c.get("rewrite_saved"):
-            bad.append(f"{name}: no rewrite passed the gate (the baseline saved one)")
-        if b.get("cost_usd") and c["cost_usd"] > b["cost_usd"] * (1 + COST_TOLERANCE):
-            bad.append(f"{name}: cost USD {c['cost_usd']:.6f} is more than {COST_TOLERANCE:.0%} above "
+            # a live rewrite can miss the gate on one run and pass on the next
+            (notes if live else bad).append(f"{name}: no rewrite passed the gate (the baseline saved one)")
+        if b.get("cost_usd") and c["cost_usd"] > b["cost_usd"] * (1 + cost_tolerance):
+            bad.append(f"{name}: cost USD {c['cost_usd']:.6f} is more than {cost_tolerance:.0%} above "
                        f"the baseline's USD {b['cost_usd']:.6f}")
-        for k in TOLERANCE_POINTS:
+        for k in tolerance:
             if c.get(k) is not None and b.get(k) is not None and c[k] != b[k]:
                 notes.append(f"{name}: {k} {b[k]} -> {c[k]}")
     for name in base_cases:
         if name not in cur_cases:
             notes.append(f"{name}: in the baseline but not run")
     cur, base = current["aggregate"], baseline.get("aggregate", {})
-    for k, tol in TOLERANCE_POINTS.items():
+    for k, tol in tolerance.items():
         if cur.get(k) is None or base.get(k) is None:
             continue
         if cur[k] < base[k] - tol:
@@ -253,10 +274,28 @@ async def run(cases: list[dict]) -> dict:
     return {"llm_mode": s.LLM_MODE, "cases": per_case, "aggregate": aggregate(per_case)}
 
 
+def write_summary(result: dict, bad: list[str], notes: list[str], heading: str) -> None:
+    """Appends a short markdown report to the GitHub Actions job summary, when there is one."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    agg = result["aggregate"]
+    status = (f"LLM_MODE={result['llm_mode']}, {agg['completed']} of {len(result['cases'])} cases "
+              f"completed, estimated cost USD {agg['cost_usd']:.4f}")
+    lines = [f"### {heading}", "", status, "", "| Score | Value |", "| --- | --- |"]
+    lines += [f"| {k} | {agg.get(k)} |" for k in TOLERANCE_POINTS]
+    lines += [f"| rewrites_saved | {agg.get('rewrites_saved')} |", ""]
+    lines += [f"- REGRESSION: {b}" for b in bad] + [f"- note: {n}" for n in notes] + [""]
+    with open(path, "a") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--write-baseline", action="store_true", help="save these scores as tests/evals/baseline.json")
+    ap.add_argument("--write-baseline", action="store_true",
+                    help="save these scores as the baseline for this LLM_MODE")
     ap.add_argument("--case", action="append", help="run only this case (repeatable)")
+    ap.add_argument("--report", type=Path, help="also save this run's scores to this file")
     args = ap.parse_args()
 
     result = asyncio.run(run(load_cases(args.case)))
@@ -264,28 +303,36 @@ def main() -> int:
     for name, c in result["cases"].items():
         print(f"  {name:38} {c['status']:10} " + " ".join(
             f"{k}={c.get(k)}" for k in ("lint_accuracy", "entity_recall", "esci_agreement", "rufus_agreement")))
+    if args.report:
+        args.report.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
 
+    target = baseline_path(result["llm_mode"])
     if args.write_baseline:
         if args.case:
             sys.exit("write the baseline from a full run, without --case")
         if result["aggregate"]["completed"] != len(result["cases"]):
             sys.exit("not every case completed; baseline not written")
-        BASELINE.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
-        print(f"baseline written to {BASELINE.relative_to(EVALS.parent.parent)}")
+        target.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
+        print(f"baseline written to {target.relative_to(EVALS.parent.parent)}")
         return 0
 
-    if not BASELINE.exists():
+    if target.exists():
+        baseline = json.loads(target.read_text())
+        if baseline.get("llm_mode") != result["llm_mode"]:
+            print(f"baseline was recorded with LLM_MODE={baseline.get('llm_mode')}, this run is {result['llm_mode']}")
+            return 1
+    elif result["llm_mode"] == "live":
+        print(f"no {target.name} yet: checking hard failures only")
+        baseline = {}
+    else:
         print("no baseline yet: run with --write-baseline")
-        return 1
-    baseline = json.loads(BASELINE.read_text())
-    if baseline.get("llm_mode") != result["llm_mode"]:
-        print(f"baseline was recorded with LLM_MODE={baseline.get('llm_mode')}, this run is {result['llm_mode']}")
         return 1
     bad, notes = compare(result, baseline)
     for n in notes:
         print("note:", n)
     for b in bad:
         print("REGRESSION:", b)
+    write_summary(result, bad, notes, f"Evaluation set ({result['llm_mode']})")
     print("\nRESULT:", "FAIL" if bad else "PASS")
     return 1 if bad else 0
 

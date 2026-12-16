@@ -14,7 +14,15 @@ from app.analysis import QUESTION_BANK_V3
 from app.finops import BudgetExceeded, FinOpsLedger, Usage
 from app.layers.layer1_linter import lint_pdp
 from app.prompts import COSMO_RELATIONS
-from scripts.run_evals import BASELINE, aggregate, compare, load_cases, score_case
+from scripts.run_evals import (
+    BASELINE,
+    BASELINE_LIVE,
+    aggregate,
+    baseline_path,
+    compare,
+    load_cases,
+    score_case,
+)
 
 CASES = load_cases()
 RULES = {r.rule_code for r in lint_pdp({"title": "x", "bullets": []})}
@@ -71,8 +79,8 @@ def test_wrong_esci_label_lowers_agreement():
     assert sc["esci_agreement"] == 100.0 * sum(v == "I" for v in c["labels"]["esci"].values()) / len(esci)
 
 
-def _result(cases_scores):
-    return {"llm_mode": "fixture", "cases": cases_scores, "aggregate": aggregate(cases_scores)}
+def _result(cases_scores, mode="fixture"):
+    return {"llm_mode": mode, "cases": cases_scores, "aggregate": aggregate(cases_scores)}
 
 
 def test_compare_passes_identical_and_fails_on_drops():
@@ -133,3 +141,34 @@ def test_ledger_without_budget_never_stops():
     for _ in range(5):
         asyncio.run(led.log_call("3B", "gemini-3.5-flash-lite", Usage(uncached_in=1_000_000)))
     assert led.total_cost > 1
+
+
+def test_live_runs_use_their_own_baseline_and_wider_tolerances():
+    assert baseline_path("fixture") == BASELINE and baseline_path("live") == BASELINE_LIVE
+    scores = {c["case"]: score_case(c, _out(c)) for c in CASES}
+    base = _result(copy.deepcopy(scores), "live")
+    cur = copy.deepcopy(scores)
+    names = list(cur)
+    cur[names[0]]["cost_usd"] = 0.03 * 1.4           # +40%: fails in fixture mode, allowed live
+    bad, _ = compare(_result(cur, "live"), base)
+    assert bad == []
+    bad, _ = compare(_result(cur), _result(copy.deepcopy(scores)))
+    assert any("more than 20% above" in b for b in bad)
+
+    base["cases"][names[1]]["rewrite_saved"] = True    # a live rewrite missing the gate once is a note
+    cur[names[1]]["rewrite_saved"] = False
+    bad, notes = compare(_result(cur, "live"), base)
+    assert bad == [] and any("no rewrite passed the gate" in n for n in notes)
+
+
+def test_live_run_without_a_baseline_checks_hard_failures_only():
+    scores = {c["case"]: score_case(c, _out(c)) for c in CASES}
+    bad, notes = compare(_result(copy.deepcopy(scores), "live"), {})
+    assert bad == [] and len(notes) == len(CASES)
+    names = list(scores)
+    scores[names[0]] = {"status": "failed", "cost_usd": 0.01, "error": "BudgetExceeded: over"}
+    scores[names[1]]["rewrite_saved"] = True
+    scores[names[1]]["rewrite_lint_errors"] = 2
+    bad = "\n".join(compare(_result(scores, "live"), {})[0])
+    assert "run failed (BudgetExceeded: over)" in bad
+    assert "2 lint errors" in bad

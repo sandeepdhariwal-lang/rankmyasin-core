@@ -1,16 +1,23 @@
-# Runs on every pull request and on every push to main.
+# Runs on every pull request, on every push to main, and nightly on main.
 # Everything here is offline: fixture LLM and fixture ingest, a throwaway local
 # Supabase database built from backend/supabase/migrations, and no secrets.
 # Railway's "Wait for CI" waits for this workflow before it deploys main.
+# The nightly run catches what changes without a commit: new versions of unpinned
+# Python packages, the Supabase images and GitHub's runner. GitHub emails the
+# repository owner when a scheduled run fails.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "30 21 * * *"   # 21:30 UTC = 03:00 IST
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # the event name keeps a nightly run from cancelling a push to main that Railway is waiting on
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -89,7 +96,16 @@ jobs:
         run: python -m scripts.free_smoke B0DH4KZMP5
 
       - name: Evaluation set against the baseline (fixture mode)
-        run: python -m scripts.run_evals
+        run: python -m scripts.run_evals --report eval-report.json
+
+      - name: Keep the evaluation scores
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-fixture
+          path: backend/eval-report.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Stop database
         if: always()

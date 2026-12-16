@@ -8,3 +8,6 @@ __pycache__/
 *.py[cod]
 .venv/
 .DS_Store
+
+# evaluation reports written by scripts/run_evals.py --report
+backend/eval-report*.json
