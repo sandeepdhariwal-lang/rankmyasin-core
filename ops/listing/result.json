@@ -1,17 +1,30 @@
 {
-  "action": "approve",
+  "action": "readback",
   "http_status": 200,
-  "request_commit": "153b18da8bf5cb5010d4f49cdd4918b8c50d4e45",
+  "request_commit": "ac1687e715b763e0242018b8967cfaa91c99fd3b",
   "response": {
     "change_id": "055f30ce-dd70-4aee-beab-947a579e78ba",
-    "status": "submitted",
-    "approved_by": "Sandeep",
-    "approved_at": "2026-12-16T10:00:29.255284+00:00",
-    "applied_at": "2026-12-16T10:00:29.255284+00:00",
-    "submit_response": {
-      "issues": [],
-      "status": "ACCEPTED",
-      "submissionId": "0f48efac79634713be551387088230b8"
+    "status": "verified",
+    "verified_at": "2026-12-16T10:04:37.343149+00:00",
+    "readback": {
+      "fields": {
+        "bullets": {
+          "live": [
+            "UNPAINTED SOLID BEECH & WALNUT HARDWOOD: Precision-crafted from natural, satin-sanded European beechwood with a solid dark walnut center inlay-zero paints, stains, or plastic, safe for curious hands and mouths.",
+            "SECURELY ENCLOSED METAL CHIMES (<65 dB GENTLE SOUND): Recessed jingles produce a warm, pleasant musical shimmer without harsh clatter or loose small parts, protecting sensitive infant ears.",
+            "MONTESSORI RHYTHM, FINGER ISOLATION & COORDINATION (6-12M): The lightweight round frame with smooth edges encourages babies to shake, tap, and pass it between hands, building bilateral coordination and cause-and-effect learning.",
+            "CPSIA, ASTM F963 & EN 71-3 SAFETY TESTED: Independently lab-verified splinter-free edges and tamper-resistant chime plates built for daily infant play.",
+            "GIFT-READY & SIMPLE WIPE-CLEAN CARE: Arrives in keepsake gift packaging for baby showers and first birthdays. Care: Wipe clean with a damp cloth and air dry only-do not soak or submerge in water."
+          ],
+          "matches": true
+        },
+        "age_range_description": {
+          "live": "6 to 12 months",
+          "matches": true
+        }
+      },
+      "all_match": true,
+      "checked_at": "2026-12-16T10:04:37.354628+00:00"
     }
   }
 }
