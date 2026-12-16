@@ -1,34 +1,5 @@
 {
-  "action": "live",
-  "http_status": 200,
-  "request_commit": "5c65f23cfafb6fd4b671397af19e9183e1d1954c",
-  "response": {
-    "asin": "B0DH4KZMP5",
-    "sku": "B0DH4KZMP5_SKU",
-    "product_type": "TEETHER",
-    "skus_for_asin": [
-      "B0DH4KZMP5_SKU"
-    ],
-    "current": {
-      "title": "Wooden Teether for Babies | Beechwood Teething Toy | No Paint | HippoToys",
-      "bullets": [
-        "REAL WOOD TEETHER – Solid beechwood with no paint, plastic. Smooth rounded petals give little mouths natural surfaces to chew during teething. For babies 0–12 months.",
-        "TEETHER + GENTLE RATTLE IN ONE – Chew it, hold it, shake it. Smooth wood for mouthing plus a soft rattle sound that shows cause and effect. No batteries, no electronic sounds, just real wood.",
-        "EASY TO GRASP FLOWER SHAPE – Four petal openings give small hands different ways to hold and turn it, a simple sensory grasping toy for the first year.",
-        "MONTESSORI-STYLE, PLASTIC-FREE – A calm, natural wooden toy instead of bright plastic. Simple materials, real grain and no paint, in the Montessori and Waldorf spirit.",
-        "A GIFT GRANDPARENTS LOVE TO GIVE: Easy-to-hold flower shape for babies from 3 months. A natural wooden gift from grandparents for a new grandchild, plus baby showers and first-year milestones.",
-        "SAFETY TESTED: Tested to the ASTM F963 toy safety standard and CPSIA requirements by a third-party lab. Solid beechwood with no paint, for babies from 3 months.",
-        "PLASTIC-FREE AND SILICONE-FREE: Solid beechwood with no paint, no plastic and no silicone. A firm, natural chewing surface that pairs well with a softer teether when you want more than one texture to try."
-      ],
-      "description": "Real wood has a character of its own. It doesn't need to be made interesting.\n\nThe HIPPO TOYS Flower Teether is made from solid beechwood, chosen for its smooth feel, natural grain and warm texture. We don't cover it with bright colours or artificial coatings. We simply shape the wood for little hands and mouths.\n\nFour petal-shaped openings give babies different places to hold, turn and explore as their grasp develops. The rounded wooden edges offer surfaces for mouthing during the teething stage. Give it a shake, and the gentle rattle adds another simple discovery: movement creates sound.\n\nNo plastic. No paint. No batteries. Just real wood, natural texture and a gentle sound—all in one simple toy for baby's first year.\n\nReal Wood Teether. Real Wood Rattle. One simple first toy.",
-      "backend_keywords": "rings gum gums chewer infant  unpainted tactile birthday boy girl toddler unisex teeth mordedor madera bebe dentition",
-      "item_highlights": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, Baby Shower & Newborn Gift",
-      "age_range_description": "Baby 0 to 12 months",
-      "care_instructions": [
-        "Wipe Clean Only: Gently clean with a soft, damp cloth. Do not soak or submerge in water.",
-        "Avoid Harsh Cleaners: Do not use bleach, disinfectants or abrasive cleaning products on the wood.",
-        "Care for the Wood: If needed, occasionally apply a suitable food-grade wood conditioner or natural oil to help maintain the wood's smooth surface."
-      ]
-    }
-  }
+  "action": "preview",
+  "http_status": 500,
+  "response_text": "Internal Server Error"
 }
