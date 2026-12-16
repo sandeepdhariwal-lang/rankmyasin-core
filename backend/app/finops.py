@@ -37,6 +37,7 @@ PRICING: dict[str, Price] = {
     "gemini-3.5-flash": Price(1.50, 0.15, 9.00),
     "gemini-3-flash-preview": Price(0.50, 0.05, 3.00),
     "gemini-3.1-flash-lite": Price(0.25, 0.025, 1.50),
+    "gemini-3.5-flash-lite": Price(0.30, 0.03, 2.50),  # the default FLASH_MODEL
     # Gemini 2.5 (only for accounts that used them before)
     "gemini-2.5-pro": Price(1.25, 0.125, 10.00, 2.50, 0.25, 15.00),
     "gemini-2.5-flash": Price(0.30, 0.03, 2.50),
@@ -68,6 +69,24 @@ _load_overrides()
 
 def _base_model(model: str) -> str:
     return model.split("/", 1)[-1]  # "fixture/gemini-2.5-pro" -> "gemini-2.5-pro"
+
+
+def unpriced_models(models) -> list[str]:
+    """Models with no entry in PRICING (after MODEL_PRICING_JSON). Their calls would be
+    recorded as costing 0, so spend reports and any budget check would miss them."""
+    return sorted({m for m in models if m and _base_model(m) not in PRICING})
+
+
+def configured_models(settings) -> list[str]:
+    return [settings.FLASH_MODEL, settings.PRO_MODEL, settings.EMBEDDING_MODEL]
+
+
+def warn_unpriced(settings) -> list[str]:
+    missing = unpriced_models(configured_models(settings))
+    if missing:
+        log.error("no pricing for configured model(s) %s; their cost will be recorded as 0. "
+                  "Add them to PRICING or MODEL_PRICING_JSON", ", ".join(missing))
+    return missing
 
 
 def compute_cost_usd(model: str, uncached_in: int, cached_in: int, output: int) -> float:

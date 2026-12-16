@@ -1,0 +1,34 @@
+{
+  "sku": "TEST-SKU-001",
+  "summaries": [
+    {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "asin": "B0TESTASIN1",
+      "productType": "TOY_FIGURE",
+      "conditionType": "new_new",
+      "status": ["BUYABLE", "DISCOVERABLE"],
+      "itemName": "Example Brand Wooden Toy",
+      "createdDate": "2025-01-01T00:00:00Z",
+      "lastUpdatedDate": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "attributes": {
+    "item_name": [{"value": "Example Brand Wooden Toy for Toddlers", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"}],
+    "brand": [{"value": "Example Brand", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"}],
+    "bullet_point": [
+      {"value": "First made-up bullet.", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"},
+      {"value": "Second made-up bullet.", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"}
+    ],
+    "product_description": [{"value": "Made-up description.", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"}],
+    "generic_keyword": [{"value": "example keyword", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"}],
+    "title_differentiation": [{"value": "Toddler Edition", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"}],
+    "purchasable_offer": [
+      {
+        "marketplace_id": "ATVPDKIKX0DER", "currency": "USD", "audience": "ALL",
+        "our_price": [{"schedule": [{"value_with_tax": 12.99}]}]
+      }
+    ],
+    "manufacturer_minimum_age": [{"value": 36, "unit": "months", "marketplace_id": "ATVPDKIKX0DER"}],
+    "color": [{"value": "Natural", "language_tag": "en_US", "marketplace_id": "ATVPDKIKX0DER"}]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "reportSpecification": {
+    "reportType": "GET_SALES_AND_TRAFFIC_REPORT",
+    "reportOptions": {"dateGranularity": "WEEK", "asinGranularity": "CHILD"},
+    "dataStartTime": "2026-11-29",
+    "dataEndTime": "2026-12-05",
+    "marketplaceIds": ["ATVPDKIKX0DER"]
+  },
+  "salesAndTrafficByDate": [],
+  "salesAndTrafficByAsin": [
+    {
+      "parentAsin": "B0TESTPARNT",
+      "childAsin": "B0TESTASIN1",
+      "salesByAsin": {
+        "unitsOrdered": 40, "unitsOrderedB2B": 1,
+        "orderedProductSales": {"amount": 519.6, "currencyCode": "USD"},
+        "orderedProductSalesB2B": {"amount": 12.99, "currencyCode": "USD"},
+        "totalOrderItems": 38, "totalOrderItemsB2B": 1
+      },
+      "trafficByAsin": {
+        "browserSessions": 700, "browserSessionsB2B": 5, "mobileAppSessions": 500, "mobileAppSessionsB2B": 2,
+        "sessions": 1200, "sessionsB2B": 7,
+        "browserSessionPercentage": 1.1, "mobileAppSessionPercentage": 0.9, "sessionPercentage": 1.0,
+        "browserPageViews": 900, "mobileAppPageViews": 650, "pageViews": 1550,
+        "browserPageViewsPercentage": 1.2, "mobileAppPageViewsPercentage": 1.0, "pageViewsPercentage": 1.1,
+        "buyBoxPercentage": 98.5, "buyBoxPercentageB2B": 100.0,
+        "unitSessionPercentage": 3.33, "unitSessionPercentageB2B": 14.29
+      }
+    }
+  ]
+}

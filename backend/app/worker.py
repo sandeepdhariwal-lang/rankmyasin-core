@@ -14,10 +14,12 @@ from redis.asyncio import Redis
 
 from app.config import get_settings
 from app.db import fetch_all, make_engine
+from app.finops import warn_unpriced
 from app.pipeline import run_full_asin_pipeline as _run_pipeline
 
 log = logging.getLogger(__name__)
 s = get_settings()
+warn_unpriced(s)
 
 celery_app = Celery("intentgraph", broker=s.REDIS_URL, backend=s.REDIS_URL)
 celery_app.conf.update(

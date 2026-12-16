@@ -16,6 +16,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import fetch_all, fetch_one, insert, make_engine
+from app.finops import warn_unpriced
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 s = get_settings()
@@ -30,6 +31,7 @@ async def lifespan(app: FastAPI):
     if not t:
         raise RuntimeError(f"tenant {s.TENANT_BRAND!r} not found; run sql/002_seed_hippotoys.sql")
     app.state.tenant_id = t["tenant_id"]
+    warn_unpriced(s)
     yield
     await app.state.redis.aclose()
     await app.state.engine.dispose()
