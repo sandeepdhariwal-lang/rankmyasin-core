@@ -160,3 +160,22 @@ class ListingPusher:
 
     async def patch(self, sku: str, product_type: str, patches: list[dict], preview: bool) -> dict:
         return await asyncio.to_thread(self._patch_sync, sku, product_type, patches, preview)
+
+
+def _product_type_definition_sync(pusher: "ListingPusher", product_type: str, requirements: str) -> dict:
+    """Amazon's full attribute definitions for a product type: the JSON Schema that replaced the
+    old XML/flat-file templates. The schema is behind a short-lived link, so fetch it here."""
+    import requests
+    from sp_api.api import ProductTypeDefinitions
+    api = ProductTypeDefinitions(credentials=pusher.credentials, marketplace=pusher.marketplace)
+    res = api.get_definitions_product_type(
+        product_type, marketplaceIds=pusher.marketplace_id, sellerId=pusher.seller_id,
+        requirements=requirements, requirementsEnforced="ENFORCED", locale="en_US")
+    meta = res.payload or {}
+    link = ((meta.get("schema") or {}).get("link") or {}).get("resource")
+    schema = requests.get(link, timeout=60).json() if link else None
+    return {"meta": {k: v for k, v in meta.items() if k != "schema"}, "schema": schema}
+
+
+async def product_type_definition(pusher: "ListingPusher", product_type: str, requirements: str = "LISTING") -> dict:
+    return await asyncio.to_thread(_product_type_definition_sync, pusher, product_type, requirements)
