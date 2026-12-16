@@ -21,6 +21,7 @@ FastAPI web + Celery worker/beat + Redis + Supabase Postgres (pgvector `halfvec`
 | 4C zero-regression rewrite | same | `listing_rewrites` (saved only if 100% protected-keyword retention and no lint errors) | Gemini 2.5 Pro |
 
 Every LLM and embedding call is logged to `llm_call_logs` with tokens and USD cost (`finops.py`), then rolled up into `pipeline_runs`.
+When a run fails, `pipeline_runs.failed_layer` names the layer (1A to 4C) and `pipeline_runs.error` holds the exception type and message, with web address query strings removed and at most 2000 characters. `GET /runs/{run_id}` returns both.
 `phase2_weekly_delta` stops after 1A with `skipped_unchanged` when the PDP hash matches the last snapshot, so it makes no LLM calls.
 
 Evidence is checked in code, not trusted: COSMO quotes and Rufus evidence must appear verbatim in the PDP, or they're dropped and the score is capped.
@@ -68,6 +69,7 @@ Migrations now live in `supabase/migrations/`, and that folder is the source of 
 
 - `20261214000000_baseline_existing.sql`: the 10 original tables, built for local, CI and preview databases only. Before the Supabase GitHub integration runs against production, mark it as already applied there with `supabase migration repair --status applied 20261214000000` (it must never run on production).
 - `20261215100000_match_production_api_grants.sql`: records production's table privileges (the API roles anon, authenticated and service_role can't read or write public tables). A no-op on production.
+- `20261216020000_pipeline_run_errors.sql`: adds the nullable `error` and `failed_layer` columns to `pipeline_runs`. Not yet applied to production. Until it is, a failed run is still marked failed there and its reason stays in the Railway logs only.
 - `supabase/seed.sql`: the HippoToys tenant and 5 ASINs, for local, CI and preview databases.
 - `supabase/tests/database/`: pgTAP tests for access rules, run with `supabase test db`.
 
