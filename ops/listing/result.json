@@ -1,37 +1,15 @@
 {
   "action": "preview",
   "http_status": 201,
-  "request_commit": "06745c97408be07f057147f9fa26772e7259ad1f",
+  "request_commit": "813f4db0e0d833b726a728f7321fa7d2ac77ebda",
   "response": {
-    "change_id": "7f7b5fa9-46d1-44ad-a9d7-2a69f980f0b7",
-    "status": "preview_failed",
+    "change_id": "59c2a548-1778-44a4-9bef-cee193135989",
+    "status": "previewed",
     "asin": "B0DH4KZMP5",
     "sku": "B0DH4KZMP5_SKU",
     "product_type": "TEETHER",
-    "amazon_preview_status": "INVALID",
-    "issues": [
-      {
-        "code": "100473",
-        "message": "The Item Highlight has following prohibited phrases [Baby Shower Gift], which is not compliant with Amazon policy and should be removed from the Item Highlight.",
-        "severity": "ERROR",
-        "attributeNames": [
-          "title_differentiation"
-        ],
-        "categories": [
-          "INVALID_ATTRIBUTE"
-        ],
-        "enforcements": {
-          "actions": [
-            {
-              "action": "ATTRIBUTE_SUPPRESSED"
-            }
-          ],
-          "exemption": {
-            "status": "NOT_EXEMPT"
-          }
-        }
-      }
-    ],
+    "amazon_preview_status": "VALID",
+    "issues": [],
     "diff": [
       {
         "field": "bullets",
@@ -57,7 +35,7 @@
       {
         "field": "item_highlights",
         "before": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, Baby Shower & Newborn Gift",
-        "after": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, Baby Shower Gift, 3-12 Months"
+        "after": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, 3-12 Months"
       },
       {
         "field": "age_range_description",
@@ -78,6 +56,6 @@
         ]
       }
     ],
-    "next": "fix the ERROR issues and preview again"
+    "next": "POST /listing-changes/59c2a548-1778-44a4-9bef-cee193135989/approve"
   }
 }
