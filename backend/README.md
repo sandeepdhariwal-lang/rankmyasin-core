@@ -82,6 +82,10 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres python -m s
 supabase stop --no-backup
 ```
 
+Tests outside the database:
+- `tests/test_pricing.py`: every model in FLASH_MODEL, PRO_MODEL and EMBEDDING_MODEL has a price after MODEL_PRICING_JSON is applied. The web and worker processes also log an error at startup if a configured model has none, because its calls would be recorded as costing 0.
+- `tests/contract/`: SP-API parsers against `tests/contract/shapes/` (Amazon's field layout with made-up values), plus the report client's handling of report status, GZIP, 429 throttling and 403 errors. No network.
+
 CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests and both smoke tests on every pull request and push to main, with no secrets.
 
 The `sql/` files below are the older record and are kept for reference:

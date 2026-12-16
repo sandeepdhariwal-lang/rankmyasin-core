@@ -1,0 +1,61 @@
+{
+  "reportSpecification": {
+    "reportType": "GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT",
+    "reportOptions": {"reportPeriod": "WEEK", "asin": "B0TESTASIN1 B0TESTASIN2"},
+    "dataStartTime": "2026-11-29",
+    "dataEndTime": "2026-12-05",
+    "marketplaceIds": ["ATVPDKIKX0DER"]
+  },
+  "dataByAsin": [
+    {
+      "startDate": "2026-11-29",
+      "endDate": "2026-12-05",
+      "asin": "B0TESTASIN1",
+      "searchQueryData": {"searchQuery": "example wooden toy", "searchQueryScore": 1, "searchQueryVolume": 12345},
+      "impressionData": {"totalQueryImpressionCount": 200000, "asinImpressionCount": 3000, "asinImpressionShare": 1.5},
+      "clickData": {
+        "totalClickCount": 6000, "totalClickRate": 3.0, "asinClickCount": 120, "asinClickShare": 2.0,
+        "totalMedianClickPrice": {"amount": 11.49, "currencyCode": "USD"},
+        "asinMedianClickPrice": {"amount": 12.99, "currencyCode": "USD"},
+        "totalSameDayShippingClickCount": 100, "totalOneDayShippingClickCount": 900, "totalTwoDayShippingClickCount": 3000
+      },
+      "cartAddData": {
+        "totalCartAddCount": 1500, "totalCartAddRate": 0.75, "asinCartAddCount": 30, "asinCartAddShare": 2.0,
+        "totalMedianCartAddPrice": {"amount": 11.99, "currencyCode": "USD"},
+        "asinMedianCartAddPrice": {"amount": 12.99, "currencyCode": "USD"},
+        "totalSameDayShippingCartAddCount": 20, "totalOneDayShippingCartAddCount": 200, "totalTwoDayShippingCartAddCount": 800
+      },
+      "purchaseData": {
+        "totalPurchaseCount": 700, "totalPurchaseRate": 0.35, "asinPurchaseCount": 14, "asinPurchaseShare": 2.0,
+        "totalMedianPurchasePrice": {"amount": 11.99, "currencyCode": "USD"},
+        "asinMedianPurchasePrice": {"amount": 12.99, "currencyCode": "USD"},
+        "totalSameDayShippingPurchaseCount": 10, "totalOneDayShippingPurchaseCount": 90, "totalTwoDayShippingPurchaseCount": 400
+      }
+    },
+    {
+      "startDate": "2026-11-29",
+      "endDate": "2026-12-05",
+      "asin": "B0TESTASIN2",
+      "searchQueryData": {"searchQuery": "example teether", "searchQueryScore": 2, "searchQueryVolume": 5000},
+      "impressionData": {"totalQueryImpressionCount": 80000, "asinImpressionCount": 0, "asinImpressionShare": 0},
+      "clickData": {
+        "totalClickCount": 2400, "totalClickRate": 3.0, "asinClickCount": 0, "asinClickShare": 0,
+        "totalMedianClickPrice": {"amount": 9.99, "currencyCode": "USD"},
+        "asinMedianClickPrice": {"amount": 0, "currencyCode": "USD"},
+        "totalSameDayShippingClickCount": 0, "totalOneDayShippingClickCount": 400, "totalTwoDayShippingClickCount": 1200
+      },
+      "cartAddData": {
+        "totalCartAddCount": 600, "totalCartAddRate": 0.75, "asinCartAddCount": 0, "asinCartAddShare": 0,
+        "totalMedianCartAddPrice": {"amount": 9.99, "currencyCode": "USD"},
+        "asinMedianCartAddPrice": {"amount": 0, "currencyCode": "USD"},
+        "totalSameDayShippingCartAddCount": 0, "totalOneDayShippingCartAddCount": 100, "totalTwoDayShippingCartAddCount": 300
+      },
+      "purchaseData": {
+        "totalPurchaseCount": 250, "totalPurchaseRate": 0.31, "asinPurchaseCount": 0, "asinPurchaseShare": 0,
+        "totalMedianPurchasePrice": {"amount": 9.99, "currencyCode": "USD"},
+        "asinMedianPurchasePrice": {"amount": 0, "currencyCode": "USD"},
+        "totalSameDayShippingPurchaseCount": 0, "totalOneDayShippingPurchaseCount": 40, "totalTwoDayShippingPurchaseCount": 150
+      }
+    }
+  ]
+}
