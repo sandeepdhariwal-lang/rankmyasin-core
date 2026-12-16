@@ -1,17 +1,20 @@
 {
-  "action": "approve",
+  "action": "readback",
   "http_status": 200,
-  "request_commit": "acf05ea65ca157587512e072cd3cba2aead3ae97",
+  "request_commit": "f82a70c9a82e1476898628e8e85a3f0db0531c81",
   "response": {
     "change_id": "cbce6da7-0b95-42a2-816e-a60ad33fbfa4",
-    "status": "submitted",
-    "approved_by": "Sandeep",
-    "approved_at": "2026-12-16T10:45:16.261940+00:00",
-    "applied_at": "2026-12-16T10:45:16.261940+00:00",
-    "submit_response": {
-      "issues": [],
-      "status": "ACCEPTED",
-      "submissionId": "d2137008b2f446ddab8ab6f9fa7092a3"
+    "status": "verified",
+    "verified_at": "2026-12-16T10:48:14.443399+00:00",
+    "readback": {
+      "fields": {
+        "item_highlights": {
+          "live": "Unpainted Solid Beech & Walnut Wood Montessori Rhythm & Sensory Toy, Gentle Chime Sound, 6-12 Months",
+          "matches": true
+        }
+      },
+      "all_match": true,
+      "checked_at": "2026-12-16T10:48:14.437674+00:00"
     }
   }
 }
