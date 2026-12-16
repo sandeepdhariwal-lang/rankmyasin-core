@@ -104,3 +104,16 @@ async def _pusher_flow():
     assert kw["body"] == {"productType": "MUSICAL_INSTRUMENTS", "patches": ops}
     await p.patch(found["sku"], found["product_type"], ops, preview=False)
     assert "mode" not in FakeAPI.calls[1][1]
+
+
+def test_patch_reports_amazon_400_as_issues():
+    from sp_api.base.exceptions import SellingApiBadRequestException
+
+    class Bad(FakeAPI):
+        def patch_listings_item(self, seller_id, sku, **kw):
+            raise SellingApiBadRequestException([{"code": "InvalidInput", "message": "bad attribute"}], {})
+    p = _pusher()
+    p._api = lambda: Bad()
+    res = asyncio.run(p.patch("SKU", "TEETHER", [], preview=True))
+    assert res["status"] == "ERROR" and lp.has_errors(res["issues"])
+    assert res["issues"][0]["message"] == "bad attribute"
