@@ -1,5 +1,8 @@
 {
-  "error": "missing configuration",
-  "PRODUCTION_URL": "",
-  "API_TOKEN": ""
+  "action": "live",
+  "http_status": 401,
+  "request_commit": "7a6c3609d320cb134e09cbc5055a81af5534a6af",
+  "response": {
+    "detail": "invalid or missing bearer token"
+  }
 }
