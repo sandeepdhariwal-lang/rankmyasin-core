@@ -1,22 +1,17 @@
 {
-  "action": "preview",
-  "http_status": 201,
-  "request_commit": "c528f65100d9d76971d28a4c1378ece211abf963",
+  "action": "approve",
+  "http_status": 200,
+  "request_commit": "acf05ea65ca157587512e072cd3cba2aead3ae97",
   "response": {
     "change_id": "cbce6da7-0b95-42a2-816e-a60ad33fbfa4",
-    "status": "previewed",
-    "asin": "B0HKMRS71L",
-    "sku": "SQ_Tam",
-    "product_type": "BABY_RATTLE",
-    "amazon_preview_status": "VALID",
-    "issues": [],
-    "diff": [
-      {
-        "field": "item_highlights",
-        "before": "Unpainted Solid Beech and Walnut wood Montessori Rhythm & Sensory Toy, Gentle Chime Sound, 1st Birthday & Baby Shower Gift",
-        "after": "Unpainted Solid Beech & Walnut Wood Montessori Rhythm & Sensory Toy, Gentle Chime Sound, 6-12 Months"
-      }
-    ],
-    "next": "POST /listing-changes/cbce6da7-0b95-42a2-816e-a60ad33fbfa4/approve"
+    "status": "submitted",
+    "approved_by": "Sandeep",
+    "approved_at": "2026-12-16T10:45:16.261940+00:00",
+    "applied_at": "2026-12-16T10:45:16.261940+00:00",
+    "submit_response": {
+      "issues": [],
+      "status": "ACCEPTED",
+      "submissionId": "d2137008b2f446ddab8ab6f9fa7092a3"
+    }
   }
 }
