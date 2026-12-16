@@ -1,0 +1,87 @@
+# Runs on every pull request and on every push to main.
+# Everything here is offline: fixture LLM and fixture ingest, a throwaway local
+# Supabase database built from backend/supabase/migrations, and no secrets.
+# Railway's "Wait for CI" waits for this workflow before it deploys main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      REDIS_URL: redis://127.0.0.1:6379/0
+      LLM_MODE: fixture
+      INGEST_MODE: fixture
+      ENVIRONMENT: development
+      API_TOKEN: ci-only-token
+      TENANT_BRAND: HippoToys
+      SUPABASE_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest ruff==0.17.7
+
+      # Syntax errors and undefined names only for now; style rules come later.
+      - name: Lint
+        run: ruff check --select E9,F63,F7,F82 .
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+
+      - name: Start local Supabase database (migrations + seed)
+        run: supabase db start
+
+      - name: Database lint
+        run: supabase db lint --level warning --fail-on error
+
+      - name: Database tests (pgTAP)
+        run: supabase test db
+
+      - name: Pipeline smoke test (fixture mode)
+        run: python -m scripts.smoke_test B0DH4KZMP5
+
+      - name: Free report smoke test (fixture mode)
+        run: python -m scripts.free_smoke B0DH4KZMP5
+
+      - name: Stop database
+        if: always()
+        run: supabase stop --no-backup

@@ -64,6 +64,27 @@ In `/docs`, click **Authorize** (top right) and paste the token on its own, with
 CORS allows `https://app.rankmyasin.com` (set `CORS_ORIGINS`). The bearer token is a server-to-server secret, so don't ship it in browser JavaScript. Call the API from your app's server, or add Supabase Auth JWT checks later.
 
 ## Database
+Migrations now live in `supabase/migrations/`, and that folder is the source of truth for the schema. The five files after the baseline are the exact statements recorded in intentgraph-prod's migration history, so their timestamps match production.
+
+- `20261214000000_baseline_existing.sql`: the 10 original tables, built for local, CI and preview databases only. Before the Supabase GitHub integration runs against production, mark it as already applied there with `supabase migration repair --status applied 20261214000000` (it must never run on production).
+- `20261215100000_match_production_api_grants.sql`: records production's table privileges (the API roles anon, authenticated and service_role can't read or write public tables). A no-op on production.
+- `supabase/seed.sql`: the HippoToys tenant and 5 ASINs, for local, CI and preview databases.
+- `supabase/tests/database/`: pgTAP tests for access rules, run with `supabase test db`.
+
+Add new schema changes with `supabase migration new <name>` rather than in `sql/`.
+
+Local database (needs Docker and the Supabase CLI):
+```
+cd backend
+supabase db start        # applies migrations and seed on 127.0.0.1:54322
+supabase test db
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres python -m scripts.smoke_test
+supabase stop --no-backup
+```
+
+CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests and both smoke tests on every pull request and push to main, with no secrets.
+
+The `sql/` files below are the older record and are kept for reference:
 - `sql/000_baseline_existing.sql`: the 10 original tables, for building local or dev databases. Already in prod.
 - `sql/001_intentgraph_layers_2_to_4.sql`: the 11 new tables. Applied to intentgraph-prod as migration `intentgraph_layers_2_to_4`.
 - `sql/002_seed_hippotoys.sql`: tenant and 5 ASINs (idempotent). Applied.
