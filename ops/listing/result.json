@@ -1,61 +1,17 @@
 {
-  "action": "preview",
-  "http_status": 201,
-  "request_commit": "813f4db0e0d833b726a728f7321fa7d2ac77ebda",
+  "action": "approve",
+  "http_status": 200,
+  "request_commit": "c997cdf0e8a59c1eda3404c84cc2673710ecfa70",
   "response": {
     "change_id": "59c2a548-1778-44a4-9bef-cee193135989",
-    "status": "previewed",
-    "asin": "B0DH4KZMP5",
-    "sku": "B0DH4KZMP5_SKU",
-    "product_type": "TEETHER",
-    "amazon_preview_status": "VALID",
-    "issues": [],
-    "diff": [
-      {
-        "field": "bullets",
-        "before": [
-          "REAL WOOD TEETHER – Solid beechwood with no paint, plastic. Smooth rounded petals give little mouths natural surfaces to chew during teething. For babies 0–12 months.",
-          "TEETHER + GENTLE RATTLE IN ONE – Chew it, hold it, shake it. Smooth wood for mouthing plus a soft rattle sound that shows cause and effect. No batteries, no electronic sounds, just real wood.",
-          "EASY TO GRASP FLOWER SHAPE – Four petal openings give small hands different ways to hold and turn it, a simple sensory grasping toy for the first year.",
-          "MONTESSORI-STYLE, PLASTIC-FREE – A calm, natural wooden toy instead of bright plastic. Simple materials, real grain and no paint, in the Montessori and Waldorf spirit.",
-          "A GIFT GRANDPARENTS LOVE TO GIVE: Easy-to-hold flower shape for babies from 3 months. A natural wooden gift from grandparents for a new grandchild, plus baby showers and first-year milestones.",
-          "SAFETY TESTED: Tested to the ASTM F963 toy safety standard and CPSIA requirements by a third-party lab. Solid beechwood with no paint, for babies from 3 months.",
-          "PLASTIC-FREE AND SILICONE-FREE: Solid beechwood with no paint, no plastic and no silicone. A firm, natural chewing surface that pairs well with a softer teether when you want more than one texture to try."
-        ],
-        "after": [
-          "REAL WOOD TEETHER – Solid beechwood with no paint, plastic or silicone. Smooth rounded petals give little mouths natural surfaces to chew during teething. For babies 3–12 months.",
-          "TEETHER + GENTLE RATTLE IN ONE – A walnut wood piece, permanently fixed, sits over a wooden pocket that holds the rattle, with no loose parts. Wood all the way through. No batteries, no electronic sounds.",
-          "EASY TO GRASP FLOWER SHAPE – Four petal openings give small hands different ways to hold and turn it. Lightweight at 60 g, and a petal opening fits a pacifier clip or strap, so it stays within reach on the go.",
-          "MONTESSORI-STYLE, PLASTIC-FREE – A calm, natural wooden toy instead of bright plastic. Simple materials, real grain and no paint, in the Montessori and Waldorf spirit.",
-          "A GIFT GRANDPARENTS LOVE TO GIVE – A natural wooden gift for a new grandchild, baby showers and first-year milestones, for babies from 3 months. Arrives in simple, plastic-free recyclable paper packaging, ready to give.",
-          "SAFETY TESTED: Tested to the ASTM F963 toy safety standard and CPSIA requirements by a third-party lab. Solid beechwood with no paint, for babies from 3 months.",
-          "EASY CARE, NATURAL WOOD – Unsealed real wood, so there is no coating to peel. Wipe with a soft damp cloth and air dry; do not soak, boil or put in the dishwasher. No freezing needed. Now and then, rub in a little food-grade oil or beeswax to keep the wood smooth. Inspect before each use."
-        ]
-      },
-      {
-        "field": "item_highlights",
-        "before": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, Baby Shower & Newborn Gift",
-        "after": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, 3-12 Months"
-      },
-      {
-        "field": "age_range_description",
-        "before": "Baby 0 to 12 months",
-        "after": "Baby 3 to 12 months"
-      },
-      {
-        "field": "care_instructions",
-        "before": [
-          "Wipe Clean Only: Gently clean with a soft, damp cloth. Do not soak or submerge in water.",
-          "Avoid Harsh Cleaners: Do not use bleach, disinfectants or abrasive cleaning products on the wood.",
-          "Care for the Wood: If needed, occasionally apply a suitable food-grade wood conditioner or natural oil to help maintain the wood's smooth surface."
-        ],
-        "after": [
-          "Wipe Clean Only: Gently clean with a soft, damp cloth and air dry. Do not soak, submerge or boil.",
-          "Avoid Harsh Cleaners: Do not use bleach, disinfectants or abrasive cleaning products on the wood.",
-          "Care for the Wood: Now and then, rub in a little food-grade oil or beeswax to keep the wood smooth."
-        ]
-      }
-    ],
-    "next": "POST /listing-changes/59c2a548-1778-44a4-9bef-cee193135989/approve"
+    "status": "submitted",
+    "approved_by": "Sandeep",
+    "approved_at": "2026-12-16T10:37:20.967862+00:00",
+    "applied_at": "2026-12-16T10:37:20.967862+00:00",
+    "submit_response": {
+      "issues": [],
+      "status": "ACCEPTED",
+      "submissionId": "674b5e33cb934845aa26d2bb67560cfd"
+    }
   }
 }
