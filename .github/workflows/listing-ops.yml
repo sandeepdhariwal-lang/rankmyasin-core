@@ -43,7 +43,7 @@ jobs:
               '{error: "missing configuration", PRODUCTION_URL: ($api // "") , API_TOKEN: ($tok // "")}' > "$out"
           else
             # tolerate a pasted "Bearer " prefix, quotes or surrounding spaces in the secret
-            TOKEN=$(printf '%s' "$TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(Bearer[[:space:]]+)?["'"'"']?//; s/["'"'"']?[[:space:]]*$//')
+            TOKEN=$(printf '%s' "$TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(API_TOKEN[[:space:]]*=[[:space:]]*)?(Bearer[[:space:]]+)?["'"'"']?//; s/["'"'"']?[[:space:]]*$//')
             echo "token length after cleanup: ${#TOKEN}"
             req=ops/listing/request.json
             action=$(jq -r .action "$req")
