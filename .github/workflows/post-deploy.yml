@@ -1,0 +1,93 @@
+# After each successful Railway production deploy, read the web service's /health page
+# until it serves the deployed commit with the database and Redis reachable (5 minutes at most).
+# It only sends GET /health: no secrets, no token, no writes to the app.
+#
+# Set these repository variables (Settings > Secrets and variables > Actions > Variables):
+#   PRODUCTION_URL        the web service's public address, e.g. https://api.example.com (required)
+#   RAILWAY_WEB_SERVICE   the web service's name in Railway, so worker deploys are skipped (optional)
+#   HEALTH_EXPECT         space-separated KEY=VALUE fields /health must show, e.g. "llm_mode=live" (optional)
+# Without PRODUCTION_URL the check is skipped.
+#
+# A failed check opens a GitHub issue (or comments on the open one), so you get an email.
+name: After-deploy check
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit the app should be serving (blank: don't check the commit)"
+        required: false
+
+concurrency:
+  group: post-deploy-${{ github.event.deployment.environment || 'manual' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  health:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       endsWith(github.event.deployment.environment, 'production') &&
+       (vars.RAILWAY_WEB_SERVICE == '' ||
+        startsWith(github.event.deployment.environment, format('{0} /', vars.RAILWAY_WEB_SERVICE))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+      HEALTH_EXPECT: ${{ vars.HEALTH_EXPECT }}
+      DEPLOYED_SHA: ${{ github.event.deployment.sha || inputs.sha }}
+      DEPLOY_ENV: ${{ github.event.deployment.environment || 'manual run' }}
+    steps:
+      - name: Check for the production address
+        id: url
+        run: |
+          if [ -n "$PRODUCTION_URL" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Skipped: set a PRODUCTION_URL repository variable to check the live app after each deploy." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.url.outputs.present == 'true'
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+
+      - uses: actions/setup-python@v5
+        if: steps.url.outputs.present == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Read /health until it serves this commit
+        if: steps.url.outputs.present == 'true'
+        working-directory: backend
+        run: |
+          pip install --quiet "httpx==0.29.0"
+          args=""
+          for kv in $HEALTH_EXPECT; do args="$args --expect $kv"; done
+          if [ -n "$DEPLOYED_SHA" ]; then args="$args --sha $DEPLOYED_SHA"; fi
+          python -m scripts.post_deploy_check --url "$PRODUCTION_URL" --wait 300 $args 2>&1 | tee check.log
+
+      - name: Open or update an issue when the check fails
+        if: failure() && steps.url.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="After-deploy check failed"
+          detail=$(grep -E "^(UNHEALTHY|HEALTHY)" backend/check.log | head -1)
+          body="Deploy: $DEPLOY_ENV, commit ${DEPLOYED_SHA:0:7}
+          Result: ${detail:-the check did not finish}
+          Run: $RUN_URL"
+          num=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+                --jq "[.[] | select(.title == \"$title\" and .pull_request == null)][0].number // empty")
+          if [ -n "$num" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" -f body="$body" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" >/dev/null
+          fi

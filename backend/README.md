@@ -98,6 +98,12 @@ Evaluation set (`tests/evals/`, run with `python -m scripts.run_evals` on the lo
 
 CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests, both smoke tests and the evaluation set on every pull request and push to main, with no secrets. It also runs every night at 03:00 IST on main, to catch breakage from new package versions, Supabase images or GitHub's runner; GitHub emails the repository owner when a scheduled run fails. Each run keeps the evaluation scores as the `eval-report-fixture` artifact for 30 days.
 
+After-deploy check (`.github/workflows/post-deploy.yml`) runs when Railway reports a successful production deploy to GitHub. It reads the web service's `/health` page for up to 5 minutes, until the page shows the deployed commit with the database and Redis reachable. It only sends `GET /health`, with no token.
+- `/health` now includes `commit`, from Railway's `RAILWAY_GIT_COMMIT_SHA`, so the check can tell the new code is live. Railway's own health check passes on any HTTP 200, and `/health` answers 200 even when the database or Redis is down, so this check catches what Railway's doesn't.
+- Repository variables: `PRODUCTION_URL` (required; the check is skipped without it), `RAILWAY_WEB_SERVICE` (optional, the web service's name in Railway, so worker and beat deploys are skipped) and `HEALTH_EXPECT` (optional, for example `llm_mode=live ingest_mode=sp_api`).
+- A failed check opens an issue titled "After-deploy check failed", or comments on the open one, so GitHub emails you. Close the issue once it's fixed.
+- CI runs the same check against a local copy of the app on every pull request. Run it by hand with `python -m scripts.post_deploy_check --url <address> --sha <commit>`.
+
 Live evaluation (`.github/workflows/live-evals.yml`) runs the same made-up cases with real Gemini calls every Monday at 03:30 IST, and on demand from the Actions tab. Ingest stays in fixture mode and the database is the throwaway local one, so no Amazon call is made and production is never touched.
 - It does nothing until the repository has a `GEMINI_API_KEY_CI` secret. Use a key made only for CI, with a spend cap in Google AI Studio.
 - A run stops once its estimated cost passes `EVAL_BUDGET_USD` (USD 2). Six cases cost about USD 0.25 at today's prices.

@@ -107,6 +107,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # The same check post-deploy.yml runs against production after each deploy.
+      - name: After-deploy check against a local copy of the app
+        env:
+          RAILWAY_GIT_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          uvicorn app.main:app --port 8000 > /tmp/uvicorn.log 2>&1 &
+          pid=$!
+          status=0
+          python -m scripts.post_deploy_check --url http://127.0.0.1:8000 --sha "$RAILWAY_GIT_COMMIT_SHA" \
+            --wait 60 --every 2 --expect llm_mode=fixture --expect ingest_mode=fixture || status=$?
+          kill $pid
+          if [ $status -ne 0 ]; then cat /tmp/uvicorn.log; fi
+          exit $status
+
       - name: Stop database
         if: always()
         run: supabase stop --no-backup
