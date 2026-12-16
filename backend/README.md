@@ -108,7 +108,9 @@ Live evaluation (`.github/workflows/live-evals.yml`) runs the same made-up cases
 - It does nothing until the repository has a `GEMINI_API_KEY_CI` secret. Use a key made only for CI, with a spend cap in Google AI Studio.
 - A run stops once its estimated cost passes `EVAL_BUDGET_USD` (USD 2). Six cases cost about USD 0.25 at today's prices.
 - Optional repository variables `FLASH_MODEL`, `PRO_MODEL` and `LLM_RPM` make it test the same models and rate limit as production.
-- Until `tests/evals/baseline_live.json` exists, a live run fails only on hard failures (a failed run, an unknown COSMO relation, an unsafe saved rewrite) and keeps its scores as the `eval-report-live` artifact. Commit that file as `baseline_live.json` to compare later live runs with it. Live runs allow wider drops (10 points, linter 0) and 50% more cost, because Gemini's answers vary from run to run.
+- Live runs are compared with `tests/evals/baseline_live.json`, recorded on 16 Dec 2026 with gemini-3.5-flash-lite and gemini-3.8-flash (set by the `PRO_MODEL` repository variable). They allow wider drops (10 points, linter 0) and 50% more cost, because Gemini's answers vary from run to run. Each run keeps its scores as the `eval-report-live` artifact; to accept new live scores, commit that file as `baseline_live.json`.
+- Buyer-question agreement (`rufus_agreement`) is empty in live runs: Gemini writes its own buyer questions, and the labels are keyed on the fixed questions in `QUESTION_BANK_V3`. Grounding is still scored.
+- The first live run took 34 minutes, mostly waiting on gemini-3.8-flash; the job's limit is 90 minutes.
 
 The `sql/` files below are the older record and are kept for reference:
 - `sql/000_baseline_existing.sql`: the 10 original tables, for building local or dev databases. Already in prod.
