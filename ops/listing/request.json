@@ -1,1 +1,15 @@
-{"action": "live", "asin": "B0HKMRS71L", "attempt": 5}
+{
+  "action": "preview",
+  "asin": "B0HKMRS71L",
+  "proposed": {
+    "bullets": [
+      "UNPAINTED SOLID BEECH & WALNUT HARDWOOD: Precision-crafted from natural, satin-sanded European beechwood with a solid dark walnut center inlay—zero paints, stains, or plastic, safe for curious hands and mouths.",
+      "SECURELY ENCLOSED METAL CHIMES (<65 dB GENTLE SOUND): Recessed jingles produce a warm, pleasant musical shimmer without harsh clatter or loose small parts, protecting sensitive infant ears.",
+      "MONTESSORI RHYTHM, FINGER ISOLATION & COORDINATION (6–12M): The lightweight round frame with smooth edges encourages babies to shake, tap, and pass it between hands, building bilateral coordination and cause-and-effect learning.",
+      "CPSIA, ASTM F963 & EN 71-3 SAFETY TESTED: Independently lab-verified splinter-free edges and tamper-resistant chime plates built for daily infant play.",
+      "GIFT-READY & SIMPLE WIPE-CLEAN CARE: Arrives in keepsake gift packaging for baby showers and first birthdays. Care: Wipe clean with a damp cloth and air dry only—do not soak or submerge in water."
+    ],
+    "age_range_description": "6 to 12 months"
+  },
+  "note": "Fix age range typo; bullet 1 names the walnut inlay; bullet 3 grammar; bullet 5 opening sentence."
+}
