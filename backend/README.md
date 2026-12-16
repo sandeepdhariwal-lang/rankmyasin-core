@@ -94,9 +94,15 @@ Evaluation set (`tests/evals/`, run with `python -m scripts.run_evals` on the lo
 - Scores per layer (0 to 100) are compared with `baseline.json`. The run fails if a case fails, a score falls more than its allowed drop (linter 0 points, ESCI 3, the others 5), a case costs more than 20% above its baseline, or a saved rewrite drops a protected keyword or has a lint error.
 - The whole run stops once its LLM cost passes `EVAL_BUDGET_USD` (USD 2). `FinOpsLedger` takes the budget, so the run that crosses it is marked failed with `BudgetExceeded`. Production runs have no budget.
 - When a change is meant to move the scores, run `python -m scripts.run_evals --write-baseline` and commit `baseline.json`, so the new numbers show in the pull request for review.
-- In `LLM_MODE=fixture` the scores measure the rule-based stand-ins and the code's own checks, and they're the same on every run. The same labels can score live Gemini output later.
+- In `LLM_MODE=fixture` the scores measure the rule-based stand-ins and the code's own checks, and they're the same on every run. The weekly live evaluation scores real Gemini output against the same labels.
 
-CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests, both smoke tests and the evaluation set on every pull request and push to main, with no secrets.
+CI (`.github/workflows/ci.yml`) runs lint, unit tests, this local database, the pgTAP tests, both smoke tests and the evaluation set on every pull request and push to main, with no secrets. It also runs every night at 03:00 IST on main, to catch breakage from new package versions, Supabase images or GitHub's runner; GitHub emails the repository owner when a scheduled run fails. Each run keeps the evaluation scores as the `eval-report-fixture` artifact for 30 days.
+
+Live evaluation (`.github/workflows/live-evals.yml`) runs the same made-up cases with real Gemini calls every Monday at 03:30 IST, and on demand from the Actions tab. Ingest stays in fixture mode and the database is the throwaway local one, so no Amazon call is made and production is never touched.
+- It does nothing until the repository has a `GEMINI_API_KEY_CI` secret. Use a key made only for CI, with a spend cap in Google AI Studio.
+- A run stops once its estimated cost passes `EVAL_BUDGET_USD` (USD 2). Six cases cost about USD 0.25 at today's prices.
+- Optional repository variables `FLASH_MODEL`, `PRO_MODEL` and `LLM_RPM` make it test the same models and rate limit as production.
+- Until `tests/evals/baseline_live.json` exists, a live run fails only on hard failures (a failed run, an unknown COSMO relation, an unsafe saved rewrite) and keeps its scores as the `eval-report-live` artifact. Commit that file as `baseline_live.json` to compare later live runs with it. Live runs allow wider drops (10 points, linter 0) and 50% more cost, because Gemini's answers vary from run to run.
 
 The `sql/` files below are the older record and are kept for reference:
 - `sql/000_baseline_existing.sql`: the 10 original tables, for building local or dev databases. Already in prod.
