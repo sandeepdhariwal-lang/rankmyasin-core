@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -260,3 +261,142 @@ async def approve_rewrite(rewrite_id: UUID, body: ApproveBody):
         return await fetch_one(conn, """UPDATE public.listing_rewrites SET status='approved', approved_by=:b, approved_at=now()
                                         WHERE rewrite_id=:r RETURNING rewrite_id, status, approved_by, approved_at""",
                                r=rewrite_id, b=body.approved_by)
+
+
+# ---- Listing push (Listings Items API). Preview -> named approval -> live patch -> read-back. ----
+# Nothing reaches the live listing without POST /listing-changes/{id}/approve naming a person and
+# repeating the ASIN. The live patch sends exactly the patches Amazon validated in the preview.
+
+def _pusher():
+    if s.INGEST_MODE != "sp_api":
+        raise HTTPException(409, "listing push needs INGEST_MODE=sp_api")
+    from app.listing_push import ListingPusher
+    return ListingPusher(s)
+
+
+async def _own_asin_row(asin: str) -> dict:
+    row = await _asin_row(asin)
+    async with app.state.engine.begin() as conn:
+        comp = await fetch_one(conn, "SELECT is_competitor FROM public.asins WHERE asin_id=:a", a=row["asin_id"])
+    if comp and comp["is_competitor"]:
+        raise HTTPException(409, f"{asin} is a competitor ASIN; only your own listings can be edited")
+    return row
+
+
+@app.get("/asins/{asin}/listing/live", dependencies=[Depends(require_token)])
+async def live_listing(asin: str):
+    """Read-only: the editable fields as Amazon holds them now, with SKU and product type."""
+    row = await _own_asin_row(asin)
+    try:
+        found = await _pusher().find(row["asin"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"],
+            "skus_for_asin": found["skus_for_asin"], "current": found["current"]}
+
+
+class ListingChangeBody(BaseModel):
+    proposed: dict = Field(description="fields to change: title, bullets, description, backend_keywords, "
+                                       "item_highlights, age_range_description, care_instructions")
+    note: str | None = Field(default=None, max_length=2000)
+
+
+@app.post("/asins/{asin}/listing/changes", status_code=201, dependencies=[Depends(require_token)])
+async def preview_listing_change(asin: str, body: ListingChangeBody):
+    """Record a proposed edit and run Amazon's VALIDATION_PREVIEW. The live listing does not change."""
+    from app.listing_push import build_patches, diff, has_errors, validate_proposed
+    problems = validate_proposed(body.proposed)
+    if problems:
+        raise HTTPException(422, problems)
+    row = await _own_asin_row(asin)
+    pusher = _pusher()
+    try:
+        found = await pusher.find(row["asin"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    patches = build_patches(body.proposed, found["current"], pusher.marketplace_id)
+    if not patches:
+        raise HTTPException(409, "the live listing already has these values; nothing to change")
+    preview = await pusher.patch(found["sku"], found["product_type"], patches, preview=True)
+    status = "preview_failed" if has_errors(preview["issues"]) or preview["status"] == "INVALID" else "previewed"
+    async with app.state.engine.begin() as conn:
+        change_id = await insert(conn, "listing_changes", {
+            "tenant_id": app.state.tenant_id, "asin_id": row["asin_id"], "sku": found["sku"],
+            "product_type": found["product_type"], "status": status, "proposed": body.proposed,
+            "before_values": found["current"], "patches": patches, "preview_issues": preview["issues"],
+            "note": body.note}, returning="change_id")
+    return {"change_id": str(change_id), "status": status, "asin": row["asin"], "sku": found["sku"],
+            "product_type": found["product_type"], "amazon_preview_status": preview["status"],
+            "issues": preview["issues"], "diff": diff(body.proposed, found["current"]),
+            "next": (f"POST /listing-changes/{change_id}/approve" if status == "previewed"
+                     else "fix the ERROR issues and preview again")}
+
+
+@app.get("/listing-changes/{change_id}", dependencies=[Depends(require_token)])
+async def get_listing_change(change_id: UUID):
+    async with app.state.engine.begin() as conn:
+        row = await fetch_one(conn, "SELECT * FROM public.listing_changes WHERE change_id=:c AND tenant_id=:t",
+                              c=change_id, t=app.state.tenant_id)
+    if not row:
+        raise HTTPException(404, "change not found")
+    return row
+
+
+class PushApproveBody(BaseModel):
+    approved_by: str = Field(min_length=2, max_length=120)
+    confirm_asin: str = Field(pattern=r"^[A-Za-z0-9]{10}$", description="repeat the ASIN, as a deliberate confirmation")
+
+
+@app.post("/listing-changes/{change_id}/approve", dependencies=[Depends(require_token)])
+async def approve_listing_change(change_id: UUID, body: PushApproveBody):
+    """The only call that changes the live listing. Sends exactly the patches Amazon previewed."""
+    from app.listing_push import has_errors
+    async with app.state.engine.begin() as conn:
+        ch = await fetch_one(conn, """SELECT c.*, a.asin FROM public.listing_changes c JOIN public.asins a USING (asin_id)
+                                      WHERE c.change_id=:c AND c.tenant_id=:t FOR UPDATE""",
+                             c=change_id, t=app.state.tenant_id)
+        if not ch:
+            raise HTTPException(404, "change not found")
+        if ch["status"] != "previewed":
+            raise HTTPException(409, f"change is {ch['status']}; only a previewed change can be approved")
+        if has_errors(ch["preview_issues"]):
+            raise HTTPException(409, "Amazon's preview returned errors")
+        if body.confirm_asin.upper() != ch["asin"]:
+            raise HTTPException(422, f"confirm_asin does not match this change's ASIN ({ch['asin']})")
+        pusher = _pusher()
+        found = await pusher.find(ch["asin"])
+        if found["sku"] != ch["sku"]:
+            raise HTTPException(409, "the listing's SKU changed since the preview; preview again")
+        changed = [k for k in ch["proposed"] if found["current"].get(k) != (ch["before_values"] or {}).get(k)]
+        if changed:
+            raise HTTPException(409, f"the live listing changed since the preview ({', '.join(changed)}); preview again")
+        res = await pusher.patch(ch["sku"], ch["product_type"], ch["patches"], preview=False)
+        ok = res["status"] == "ACCEPTED" and not has_errors(res["issues"])
+        return await fetch_one(conn, """UPDATE public.listing_changes SET status=:st, approved_by=:b, approved_at=now(),
+                                          applied_at=CASE WHEN :ok THEN now() END, submit_response=CAST(:r AS jsonb)
+                                        WHERE change_id=:c RETURNING change_id, status, approved_by, approved_at,
+                                          applied_at, submit_response""",
+                               st="submitted" if ok else "rejected", b=body.approved_by, ok=ok,
+                               r=json.dumps(res), c=change_id)
+
+
+@app.post("/listing-changes/{change_id}/readback", dependencies=[Depends(require_token)])
+async def readback_listing_change(change_id: UUID):
+    """Re-read the live listing and record whether every proposed field now matches."""
+    from app.listing_push import compare_readback
+    async with app.state.engine.begin() as conn:
+        ch = await fetch_one(conn, """SELECT c.change_id, c.status, c.proposed, a.asin FROM public.listing_changes c
+                                      JOIN public.asins a USING (asin_id) WHERE c.change_id=:c AND c.tenant_id=:t""",
+                             c=change_id, t=app.state.tenant_id)
+    if not ch:
+        raise HTTPException(404, "change not found")
+    if ch["status"] not in ("submitted", "verified", "mismatch"):
+        raise HTTPException(409, f"change is {ch['status']}; nothing was pushed")
+    found = await _pusher().find(ch["asin"])
+    rb = compare_readback(ch["proposed"], found["current"])
+    async with app.state.engine.begin() as conn:
+        return await fetch_one(conn, """UPDATE public.listing_changes SET readback=CAST(:r AS jsonb), status=:st,
+                                          verified_at=CASE WHEN :ok THEN now() ELSE verified_at END
+                                        WHERE change_id=:c RETURNING change_id, status, verified_at, readback""",
+                               r=json.dumps(rb), st="verified" if rb["all_match"] else "mismatch",
+                               ok=rb["all_match"], c=change_id)
