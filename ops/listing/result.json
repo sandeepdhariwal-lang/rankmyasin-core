@@ -1,107 +1,13 @@
 {
   "action": "get",
   "http_status": 200,
-  "request_commit": "5707b68806f546632d6e8950d350617ef4005255",
+  "request_commit": "cb958c26d874e13223619c66ef257157846c753f",
   "response": {
-    "marketplace_id": "ATVPDKIKX0DER",
-    "sp_api_get_calls": 1,
-    "elapsed_s": 1.5,
-    "field_coverage": {
-      "item_name": 1.0,
-      "bullet_point": 1.0,
-      "product_description": 1.0,
-      "item_dimensions": 1.0,
-      "item_weight": 1.0,
-      "material": 1.0,
-      "age_range_description": 1.0,
-      "manufacturer_minimum_age": 1.0,
-      "brand": 1.0,
-      "list_price": 1.0
-    },
-    "free_tier_viable": true,
-    "competitors_found": [],
-    "items": [
-      {
-        "asin": "B0DH4KZMP5",
-        "ok": true,
-        "latency_ms": 929,
-        "fields_present": {
-          "item_name": true,
-          "bullet_point": true,
-          "product_description": true,
-          "item_dimensions": true,
-          "item_weight": true,
-          "material": true,
-          "age_range_description": true,
-          "manufacturer_minimum_age": true,
-          "brand": true,
-          "list_price": true
-        },
-        "title": "Wooden Teether for Babies | Beechwood Teething Toy | No Paint | HippoToys",
-        "title_len": 73,
-        "bullet_count": 7,
-        "bullet_chars": 1425,
-        "has_description": true,
-        "image_count": 9,
-        "sales_ranks": [
-          {
-            "title": "Baby Teether Toys",
-            "rank": 581
-          },
-          {
-            "title": "Baby",
-            "rank": 14105
-          }
-        ],
-        "product_type": "TEETHER",
-        "attribute_keys": [
-          "age_range_description",
-          "batteries_included",
-          "batteries_required",
-          "brand",
-          "bullet_point",
-          "care_instructions",
-          "color",
-          "cpsia_cautionary_statement",
-          "is_expiration_dated_product",
-          "is_heat_sensitive",
-          "item_dimensions",
-          "item_form",
-          "item_name",
-          "item_package_dimensions",
-          "item_package_quantity",
-          "item_package_weight",
-          "item_shape",
-          "item_thickness",
-          "item_type_keyword",
-          "item_weight",
-          "list_price",
-          "manufacturer",
-          "manufacturer_maximum_age",
-          "manufacturer_minimum_age",
-          "material",
-          "material_composition",
-          "material_type_free",
-          "number_of_boxes",
-          "number_of_items",
-          "number_of_packs",
-          "part_number",
-          "pattern",
-          "product_description",
-          "product_site_launch_date",
-          "ships_globally",
-          "size",
-          "skip_offer",
-          "special_feature",
-          "subject_keyword",
-          "supplier_declared_dg_hz_regulation",
-          "target_audience_keyword",
-          "title_differentiation",
-          "unit_count",
-          "unspsc_code",
-          "variation_theme"
-        ]
-      }
-    ]
+    "status": "ok",
+    "db": true,
+    "redis": true,
+    "llm_mode": "live",
+    "ingest_mode": "sp_api",
+    "commit": "37928bd6ca7054f2d128618f857c7b10ea83a441"
   }
 }
