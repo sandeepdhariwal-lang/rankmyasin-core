@@ -15,9 +15,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.config import get_settings
 from app.db import fetch_all, fetch_one, insert, make_engine
+from app.push_gates import Claim, FactLine, fact_sheet_hash, push_gates, truth_gate
 from app.finops import warn_unpriced
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -318,13 +320,39 @@ async def product_type_definition(product_type: str,
 class ListingChangeBody(BaseModel):
     proposed: dict = Field(description="fields to change: title, bullets, description, backend_keywords, "
                                        "item_highlights, age_range_description, care_instructions")
+    claims: list[Claim] = Field(default_factory=list,
+                                description="every claim in the changed fields, the fact sheet lines it rests on, "
+                                            "and its verdict; the truth gate needs at least one per changed field")
     note: str | None = Field(default=None, max_length=2000)
+
+
+async def _current_fact_sheet(conn, asin_id) -> dict | None:
+    sheet = await fetch_one(conn, """SELECT fact_sheet_id, version, version_hash FROM public.seller_fact_sheets
+                                     WHERE asin_id=:a AND tenant_id=:t AND is_current""", a=asin_id, t=app.state.tenant_id)
+    if not sheet:
+        return None
+    lines = await fetch_all(conn, "SELECT line_key FROM public.seller_fact_lines WHERE fact_sheet_id=:f",
+                            f=sheet["fact_sheet_id"])
+    sheet["line_keys"] = {r["line_key"] for r in lines}
+    return sheet
+
+
+async def _insert_claims(conn, change_id, claims: list[Claim], fact_sheet_id) -> None:
+    for c in claims:
+        await conn.execute(text("""INSERT INTO public.change_claims
+                                   (change_id, field, claim_text, fact_sheet_id, line_keys, verdict, verdict_by)
+                                   VALUES (:c, :f, :t, :s, :k, :v, :b)"""),
+                           {"c": change_id, "f": c.field, "t": c.text, "s": fact_sheet_id, "k": list(c.line_keys),
+                            "v": c.verdict, "b": c.verdict_by})
 
 
 @app.post("/asins/{asin}/listing/changes", status_code=201, dependencies=[Depends(require_token)])
 async def preview_listing_change(asin: str, body: ListingChangeBody):
-    """Record a proposed edit and run Amazon's VALIDATION_PREVIEW. The live listing does not change."""
-    from app.listing_push import build_patches, diff, has_errors, validate_proposed
+    """Record a proposed edit, run the truth gate, then Amazon's VALIDATION_PREVIEW. The live listing does not change.
+
+    A change whose claims fail the truth gate is stored as truth_blocked (so rejected claims are kept for
+    learning) and never reaches Amazon's preview or the approval step."""
+    from app.listing_push import build_patches, changed_fields, diff, has_errors, validate_proposed
     problems = validate_proposed(body.proposed)
     if problems:
         raise HTTPException(422, problems)
@@ -337,17 +365,36 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
     patches = build_patches(body.proposed, found["current"], pusher.marketplace_id)
     if not patches:
         raise HTTPException(409, "the live listing already has these values; nothing to change")
+    fields = changed_fields(patches)
+    async with app.state.engine.begin() as conn:
+        sheet = await _current_fact_sheet(conn, row["asin_id"])
+    blocks = truth_gate(fields, body.claims, sheet["line_keys"] if sheet else None)
+    base = {"tenant_id": app.state.tenant_id, "asin_id": row["asin_id"], "sku": found["sku"],
+            "product_type": found["product_type"], "proposed": body.proposed, "before_values": found["current"],
+            "patches": patches, "note": body.note, "fact_sheet_id": sheet["fact_sheet_id"] if sheet else None}
+    if blocks:
+        async with app.state.engine.begin() as conn:
+            change_id = await insert(conn, "listing_changes", {**base, "status": "truth_blocked",
+                                                               "experiment_status": "NOT_PUSHED"}, returning="change_id")
+            await _insert_claims(conn, change_id, body.claims, base["fact_sheet_id"])
+        raise HTTPException(422, {"change_id": str(change_id), "status": "truth_blocked", "blocks": blocks})
     preview = await pusher.patch(found["sku"], found["product_type"], patches, preview=True)
     status = "preview_failed" if has_errors(preview["issues"]) or preview["status"] == "INVALID" else "previewed"
-    async with app.state.engine.begin() as conn:
-        change_id = await insert(conn, "listing_changes", {
-            "tenant_id": app.state.tenant_id, "asin_id": row["asin_id"], "sku": found["sku"],
-            "product_type": found["product_type"], "status": status, "proposed": body.proposed,
-            "before_values": found["current"], "patches": patches, "preview_issues": preview["issues"],
-            "note": body.note}, returning="change_id")
+    try:
+        async with app.state.engine.begin() as conn:
+            change_id = await insert(conn, "listing_changes", {
+                **base, "status": status, "preview_issues": preview["issues"],
+                "experiment_status": "PENDING_APPROVAL" if status == "previewed" else "NOT_PUSHED"},
+                returning="change_id")
+            await _insert_claims(conn, change_id, body.claims, base["fact_sheet_id"])
+    except IntegrityError as e:
+        if "listing_changes_one_open_experiment" in str(e):
+            raise HTTPException(409, "ISOLATION: this ASIN already has an open experiment; finish or discard it first")
+        raise
     return {"change_id": str(change_id), "status": status, "asin": row["asin"], "sku": found["sku"],
             "product_type": found["product_type"], "amazon_preview_status": preview["status"],
             "issues": preview["issues"], "diff": diff(body.proposed, found["current"]),
+            "fact_sheet_version": sheet["version"],
             "next": (f"POST /listing-changes/{change_id}/approve" if status == "previewed"
                      else "fix the ERROR issues and preview again")}
 
@@ -367,10 +414,35 @@ class PushApproveBody(BaseModel):
     confirm_asin: str = Field(pattern=r"^[A-Za-z0-9]{10}$", description="repeat the ASIN, as a deliberate confirmation")
 
 
+async def _gate_facts(conn, ch: dict) -> dict:
+    """Everything the push gates need, read from the database for one change."""
+    sheet = await _current_fact_sheet(conn, ch["asin_id"])
+    claims = await fetch_all(conn, "SELECT field, claim_text, line_keys, verdict, verdict_by FROM public.change_claims "
+                                   "WHERE change_id=:c", c=ch["change_id"])
+    freeze = await fetch_one(conn, """SELECT max(freeze_until) AS until FROM public.asin_freezes
+                                      WHERE asin_id=:a AND freeze_from <= now() AND freeze_until > now()""",
+                             a=ch["asin_id"])
+    others = await fetch_one(conn, """SELECT count(*) AS n FROM public.listing_changes WHERE asin_id=:a
+                                      AND change_id<>:c AND experiment_status IN ('PENDING_APPROVAL','ACTIVE_MEASURING')""",
+                             a=ch["asin_id"], c=ch["change_id"])
+    weeks = await fetch_one(conn, """SELECT count(DISTINCT week_start_date) AS n FROM public.sp_api_sqp_weekly
+                                     WHERE asin_id=:a AND week_start_date < current_date""", a=ch["asin_id"])
+    return {"sheet": sheet, "freeze_until": freeze["until"] if freeze else None,
+            "others": int(others["n"]), "sqp_weeks": int(weeks["n"]),
+            "claims": [Claim(field=c["field"], text=c["claim_text"], line_keys=list(c["line_keys"] or []),
+                             verdict=c["verdict"], verdict_by=c["verdict_by"]) for c in claims]}
+
+
 @app.post("/listing-changes/{change_id}/approve", dependencies=[Depends(require_token)])
 async def approve_listing_change(change_id: UUID, body: PushApproveBody):
-    """The only call that changes the live listing. Sends exactly the patches Amazon previewed."""
-    from app.listing_push import has_errors
+    """The only call that changes the live listing. Sends exactly the patches Amazon previewed.
+
+    Before it sends anything it re-runs every push gate: truth (claims ENTAILED against the current fact
+    sheet, which must be the one the change was proposed against), freeze, one open experiment per ASIN,
+    and an 8-week SQP baseline. After a successful push the ASIN is frozen for 14 days of measurement."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.listing_push import changed_fields, has_errors
     async with app.state.engine.begin() as conn:
         ch = await fetch_one(conn, """SELECT c.*, a.asin FROM public.listing_changes c JOIN public.asins a USING (asin_id)
                                       WHERE c.change_id=:c AND c.tenant_id=:t FOR UPDATE""",
@@ -383,6 +455,16 @@ async def approve_listing_change(change_id: UUID, body: PushApproveBody):
             raise HTTPException(409, "Amazon's preview returned errors")
         if body.confirm_asin.upper() != ch["asin"]:
             raise HTTPException(422, f"confirm_asin does not match this change's ASIN ({ch['asin']})")
+        g = await _gate_facts(conn, ch)
+        now = datetime.now(timezone.utc)
+        blocks = push_gates(now=now, changed_fields=changed_fields(ch["patches"] or []), claims=g["claims"],
+                            fact_line_keys=g["sheet"]["line_keys"] if g["sheet"] else None,
+                            active_freeze_until=g["freeze_until"], other_open_experiments=g["others"],
+                            sqp_weeks_loaded=g["sqp_weeks"])
+        if g["sheet"] and ch["fact_sheet_id"] != g["sheet"]["fact_sheet_id"]:
+            blocks.append("TRUTH: the fact sheet changed since this change was proposed; propose it again")
+        if blocks:
+            raise HTTPException(409, {"blocks": blocks})
         pusher = _pusher()
         found = await pusher.find(ch["asin"])
         if found["sku"] != ch["sku"]:
@@ -392,12 +474,113 @@ async def approve_listing_change(change_id: UUID, body: PushApproveBody):
             raise HTTPException(409, f"the live listing changed since the preview ({', '.join(changed)}); preview again")
         res = await pusher.patch(ch["sku"], ch["product_type"], ch["patches"], preview=False)
         ok = res["status"] == "ACCEPTED" and not has_errors(res["issues"])
-        return await fetch_one(conn, """UPDATE public.listing_changes SET status=:st, approved_by=:b, approved_at=now(),
-                                          applied_at=CASE WHEN :ok THEN now() END, submit_response=CAST(:r AS jsonb)
-                                        WHERE change_id=:c RETURNING change_id, status, approved_by, approved_at,
-                                          applied_at, submit_response""",
-                               st="submitted" if ok else "rejected", b=body.approved_by, ok=ok,
-                               r=json.dumps(res), c=change_id)
+        until = now + timedelta(days=14)
+        out = await fetch_one(conn, """UPDATE public.listing_changes SET status=:st, approved_by=:b, approved_at=now(),
+                                          applied_at=CASE WHEN :ok THEN now() END, submit_response=CAST(:r AS jsonb),
+                                          experiment_status=:es, freeze_until=CASE WHEN :ok THEN :u END
+                                        WHERE change_id=:c RETURNING change_id, status, experiment_status, approved_by,
+                                          approved_at, applied_at, freeze_until, submit_response""",
+                              st="submitted" if ok else "rejected", b=body.approved_by, ok=ok,
+                              r=json.dumps(res), es="ACTIVE_MEASURING" if ok else "NOT_PUSHED", u=until, c=change_id)
+        if ok:
+            await insert(conn, "asin_freezes", {"tenant_id": app.state.tenant_id, "asin_id": ch["asin_id"],
+                                                "freeze_until": until, "change_id": change_id,
+                                                "reason": "14-day measurement window after a push"})
+        return out
+
+
+@app.post("/listing-changes/{change_id}/discard", dependencies=[Depends(require_token)])
+async def discard_listing_change(change_id: UUID):
+    """Drop a change that was previewed but will not be pushed, which frees the ASIN for another experiment."""
+    async with app.state.engine.begin() as conn:
+        row = await fetch_one(conn, """UPDATE public.listing_changes SET status='discarded', experiment_status='NOT_PUSHED'
+                                       WHERE change_id=:c AND tenant_id=:t AND status IN ('draft','previewed','preview_failed')
+                                       RETURNING change_id, status, experiment_status""", c=change_id, t=app.state.tenant_id)
+    if not row:
+        raise HTTPException(409, "only a change that was not pushed can be discarded")
+    return row
+
+
+class FactSheetBody(BaseModel):
+    lines: list[FactLine] = Field(min_length=1)
+    confirmed_by: str = Field(min_length=2, max_length=120)
+    confirmed_at: str = Field(description="ISO date or timestamp the seller confirmed these facts")
+    open_questions: list[str] = Field(default_factory=list)
+
+
+@app.post("/asins/{asin}/fact-sheets", status_code=201, dependencies=[Depends(require_token)])
+async def create_fact_sheet(asin: str, body: FactSheetBody):
+    """Save a new version of the seller's confirmed facts. Earlier versions stay; lines are never edited."""
+    keys = [l.line_key for l in body.lines]
+    if len(keys) != len(set(keys)):
+        raise HTTPException(422, "line keys must be unique")
+    row = await _own_asin_row(asin)
+    h = fact_sheet_hash(body.lines)
+    async with app.state.engine.begin() as conn:
+        same = await fetch_one(conn, "SELECT version FROM public.seller_fact_sheets WHERE asin_id=:a AND version_hash=:h",
+                               a=row["asin_id"], h=h)
+        if same:
+            raise HTTPException(409, f"these facts are already version {same['version']}")
+        v = await fetch_one(conn, "SELECT coalesce(max(version), 0) + 1 AS v FROM public.seller_fact_sheets WHERE asin_id=:a",
+                            a=row["asin_id"])
+        await conn.execute(text("UPDATE public.seller_fact_sheets SET is_current=false WHERE asin_id=:a AND is_current"),
+                           {"a": row["asin_id"]})
+        sheet_id = await insert(conn, "seller_fact_sheets", {
+            "tenant_id": app.state.tenant_id, "asin_id": row["asin_id"], "version": v["v"], "version_hash": h,
+            "confirmed_by": body.confirmed_by, "confirmed_at": body.confirmed_at,
+            "open_questions": body.open_questions}, returning="fact_sheet_id")
+        for l in body.lines:
+            await insert(conn, "seller_fact_lines", {"fact_sheet_id": sheet_id, **l.model_dump()})
+    return {"fact_sheet_id": str(sheet_id), "asin": row["asin"], "version": v["v"], "version_hash": h,
+            "lines": len(body.lines)}
+
+
+@app.get("/asins/{asin}/fact-sheets/current", dependencies=[Depends(require_token)])
+async def current_fact_sheet(asin: str):
+    row = await _own_asin_row(asin)
+    async with app.state.engine.begin() as conn:
+        sheet = await fetch_one(conn, """SELECT fact_sheet_id, version, version_hash, confirmed_by, confirmed_at,
+                                         open_questions FROM public.seller_fact_sheets
+                                         WHERE asin_id=:a AND tenant_id=:t AND is_current""",
+                                a=row["asin_id"], t=app.state.tenant_id)
+        if not sheet:
+            raise HTTPException(404, f"{row['asin']} has no confirmed fact sheet")
+        sheet["lines"] = await fetch_all(conn, """SELECT line_key, intent_relation, claim_text, evidence_type, evidence_ref,
+                                                  is_negative FROM public.seller_fact_lines WHERE fact_sheet_id=:f
+                                                  ORDER BY line_key""", f=sheet["fact_sheet_id"])
+    return sheet
+
+
+@app.post("/asins/{asin}/intentgraph/runs", status_code=201, dependencies=[Depends(require_token)])
+async def create_intentgraph_run(asin: str):
+    """Run IntentGraph on the live listing and the loaded SQP, and save the output as JSON. Read-only on Amazon."""
+    from app.intentgraph_run import ENGINE_RELEASE, build_run
+    from app.listing_push import product_type_definition as ptd
+    row = await _own_asin_row(asin)
+    pusher = _pusher()
+    try:
+        found = await pusher.find(row["asin"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    definition = await ptd(pusher, found["product_type"], "LISTING")
+    props = (definition.get("schema") or {}).get("properties") or {}
+    cur = found["current"]
+    listing_text = " ".join([cur.get("title") or "", " ".join(cur.get("bullets") or []),
+                             cur.get("item_highlights") or "", cur.get("description") or ""])
+    async with app.state.engine.begin() as conn:
+        sqp = await fetch_all(conn, "SELECT * FROM public.sp_api_sqp_weekly WHERE asin_id=:a", a=row["asin_id"])
+        sheet = await _current_fact_sheet(conn, row["asin_id"])
+        out = build_run(sqp, props, found["attributes"], listing_text)
+        run_id = await insert(conn, "intentgraph_runs", {
+            "tenant_id": app.state.tenant_id, "asin_id": row["asin_id"],
+            "fact_sheet_id": sheet["fact_sheet_id"] if sheet else None, "engine_release": ENGINE_RELEASE,
+            "product_type": found["product_type"], "sqp_weeks_loaded": out["sqp_weeks_loaded"],
+            "sqp_first_week": out["sqp_first_week"], "sqp_last_week": out["sqp_last_week"],
+            "grounded_funnel_yield": out["grounded_funnel_yield"],
+            "ungrounded_funnel_yield": out["ungrounded_funnel_yield"], "graph_payload": out["payload"]},
+            returning="run_id")
+    return {"run_id": str(run_id), "asin": row["asin"], **{k: v for k, v in out.items() if k != "payload"},
+            "intents": len(out["payload"]["intents"]), "fact_sheet_version": sheet["version"] if sheet else None}
 
 
 @app.post("/listing-changes/{change_id}/readback", dependencies=[Depends(require_token)])
