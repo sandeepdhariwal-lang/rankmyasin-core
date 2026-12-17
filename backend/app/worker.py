@@ -97,3 +97,35 @@ def run_weekly_delta_all() -> list[str]:
         run_full_asin_pipeline.delay(aid, "phase2_weekly_delta", "cron")
     log.info("queued weekly delta for %d ASINs", len(ids))
     return ids
+
+
+async def _backfill_week(asins: list[str], week_start: str) -> dict:
+    """Load one Sunday-Saturday week of SQP (for the given ASINs) and Sales & Traffic. Read-only on Amazon."""
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    from app.layers.layer1_ingest import SPAPIClient, _upsert_sqp, _upsert_traffic
+    start = date.fromisoformat(week_start)
+    if start.weekday() != 6:
+        raise ValueError(f"{week_start} is not a Sunday")
+    week = (start, start + timedelta(days=6))
+    engine = make_engine(null_pool=True)
+    try:
+        async with engine.begin() as conn:
+            t = (await fetch_all(conn, "SELECT tenant_id FROM public.tenants WHERE brand_name=:b", b=s.TENANT_BRAND))[0]
+        counts: dict[str, int] = {}
+        ctx = SimpleNamespace(engine=engine, tenant_id=t["tenant_id"],
+                              bump=lambda table, n: counts.__setitem__(table, counts.get(table, 0) + n))
+        client = SPAPIClient(s)
+        sqp = await client.sqp_week(asins, week)
+        await _upsert_sqp(ctx, sqp)
+        await _upsert_traffic(ctx, await client.sales_traffic_week(week))
+        return {"week_start": week_start, "sqp_rows_returned": len(sqp), **counts}
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(name="intentgraph.backfill_week", soft_time_limit=3300, time_limit=3600,
+                 autoretry_for=(ConnectionError, TimeoutError), retry_backoff=120, max_retries=2)
+def backfill_week(asins: list[str], week_start: str) -> dict:
+    return asyncio.run(_backfill_week(asins, week_start))
