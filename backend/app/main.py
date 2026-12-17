@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import json
+from datetime import timedelta
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -581,6 +582,35 @@ async def create_intentgraph_run(asin: str):
             returning="run_id")
     return {"run_id": str(run_id), "asin": row["asin"], **{k: v for k, v in out.items() if k != "payload"},
             "intents": len(out["payload"]["intents"]), "fact_sheet_version": sheet["version"] if sheet else None}
+
+
+class BackfillBody(BaseModel):
+    asins: list[str] = Field(min_length=1, max_length=15)
+    weeks: int = Field(default=10, ge=1, le=52, description="how many full Sunday-Saturday weeks to load, newest first")
+
+
+@app.post("/ops/sqp-backfill", status_code=202, dependencies=[Depends(require_token)])
+async def sqp_backfill(body: BackfillBody):
+    """Queue one read-only job per past week: SQP for these own ASINs plus Sales & Traffic. Amazon is only read."""
+    from app.layers.layer1_ingest import last_full_week
+    from app.worker import backfill_week
+    if s.INGEST_MODE != "sp_api":
+        raise HTTPException(409, "backfill needs INGEST_MODE=sp_api")
+    asins = sorted({a.strip().upper() for a in body.asins})
+    for a in asins:
+        await _own_asin_row(a)
+    newest, _ = last_full_week()
+    weeks = [(newest - timedelta(days=7 * i)).isoformat() for i in range(body.weeks)]
+    tasks = {w: backfill_week.delay(asins, w).id for w in weeks}
+    return {"asins": asins, "weeks": weeks, "tasks": tasks}
+
+
+@app.get("/ops/tasks/{task_id}", dependencies=[Depends(require_token)])
+async def task_status(task_id: str):
+    from app.worker import celery_app
+    r = celery_app.AsyncResult(task_id)
+    return {"task_id": task_id, "state": r.state,
+            "result": r.result if r.successful() else (str(r.result) if r.failed() else None)}
 
 
 @app.post("/listing-changes/{change_id}/readback", dependencies=[Depends(require_token)])
