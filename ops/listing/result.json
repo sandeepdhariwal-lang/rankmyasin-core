@@ -1,13 +1,32 @@
 {
-  "action": "get",
-  "http_status": 200,
-  "request_commit": "3b3f661eb81025910bcea0b682d64599d2fe6fd1",
+  "action": "backfill",
+  "http_status": 202,
+  "request_commit": "148a00f4adbe3644792d1bd6f58f0634ce29583e",
   "response": {
-    "status": "ok",
-    "db": true,
-    "redis": true,
-    "llm_mode": "live",
-    "ingest_mode": "sp_api",
-    "commit": "0e0c2ec74f49fb4b0d72c2695ba30fae909a5794"
+    "asins": [
+      "B0DH4HZN2Z",
+      "B0DH4K3G2B",
+      "B0DH4KZMP5",
+      "B0DH4LSX6C",
+      "B0HKMRS71L"
+    ],
+    "weeks": [
+      "2026-11-15",
+      "2026-11-08",
+      "2026-11-01",
+      "2026-10-25",
+      "2026-10-18",
+      "2026-10-11",
+      "2026-10-04"
+    ],
+    "tasks": {
+      "2026-11-15": "5e813093-eede-42ab-bc0f-23c7f73a1a0e",
+      "2026-11-08": "38f3edd1-5498-468f-be7a-00be627c018e",
+      "2026-11-01": "39df5ea4-4e27-455c-a0cd-d309448eefb7",
+      "2026-10-25": "76373ec2-ad54-4906-8cbe-d7d9ee8fa404",
+      "2026-10-18": "e8cce656-17d2-4a7b-b644-0daa0dd7da9b",
+      "2026-10-11": "cd0d9672-9c47-446c-8f63-7dacc7e19626",
+      "2026-10-04": "2932c044-18cf-4cf6-ad2b-8d60cd4828b3"
+    }
   }
 }
