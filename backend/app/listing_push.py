@@ -86,6 +86,12 @@ def build_patches(proposed: dict, current: dict, marketplace_id: str, language: 
     return ops
 
 
+def changed_fields(patches: list[dict]) -> list[str]:
+    """Our field names for the attributes a patch list replaces."""
+    by_attr = {attr: k for k, (attr, _) in FIELDS.items()}
+    return [by_attr[p["path"].rsplit("/", 1)[-1]] for p in patches if p["path"].rsplit("/", 1)[-1] in by_attr]
+
+
 def diff(proposed: dict, current: dict) -> list[dict]:
     """Before/after per field, for the person approving."""
     return [{"field": k, "before": current.get(k), "after": v} for k, v in proposed.items()]
