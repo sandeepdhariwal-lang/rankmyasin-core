@@ -1,10 +1,13 @@
 {
   "action": "get",
   "http_status": 200,
-  "request_commit": "fdefb626d709207f5382d3d55793ddd63a11b67e",
+  "request_commit": "3b3f661eb81025910bcea0b682d64599d2fe6fd1",
   "response": {
-    "task_id": "331f603d-2f76-4273-85f9-a994581aaee2",
-    "state": "FAILURE",
-    "result": "[{'code': 'QuotaExceeded', 'message': 'You exceeded your quota for the requested resource.', 'details': ''}]"
+    "status": "ok",
+    "db": true,
+    "redis": true,
+    "llm_mode": "live",
+    "ingest_mode": "sp_api",
+    "commit": "0e0c2ec74f49fb4b0d72c2695ba30fae909a5794"
   }
 }
