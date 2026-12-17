@@ -125,7 +125,18 @@ async def _backfill_week(asins: list[str], week_start: str) -> dict:
         await engine.dispose()
 
 
+def _throttled() -> tuple[type[BaseException], ...]:
+    try:
+        from sp_api.base.exceptions import SellingApiRequestThrottledException
+        return (SellingApiRequestThrottledException,)
+    except ImportError:  # pragma: no cover
+        return ()
+
+
+# Reports API createReport allows about one request a minute after a small burst, so a throttled
+# week waits and retries instead of failing.
 @celery_app.task(name="intentgraph.backfill_week", soft_time_limit=3300, time_limit=3600,
-                 autoretry_for=(ConnectionError, TimeoutError), retry_backoff=120, max_retries=2)
+                 autoretry_for=(ConnectionError, TimeoutError, *_throttled()), retry_backoff=120,
+                 retry_backoff_max=900, retry_jitter=True, max_retries=6)
 def backfill_week(asins: list[str], week_start: str) -> dict:
     return asyncio.run(_backfill_week(asins, week_start))

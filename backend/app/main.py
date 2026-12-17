@@ -587,6 +587,8 @@ async def create_intentgraph_run(asin: str):
 class BackfillBody(BaseModel):
     asins: list[str] = Field(min_length=1, max_length=15)
     weeks: int = Field(default=10, ge=1, le=52, description="how many full Sunday-Saturday weeks to load, newest first")
+    skip_weeks: int = Field(default=0, ge=0, le=104, description="start this many weeks before the newest full week")
+    spacing_s: int = Field(default=180, ge=0, le=1800, description="seconds between queued weeks, to stay under the Reports API quota")
 
 
 @app.post("/ops/sqp-backfill", status_code=202, dependencies=[Depends(require_token)])
@@ -600,8 +602,8 @@ async def sqp_backfill(body: BackfillBody):
     for a in asins:
         await _own_asin_row(a)
     newest, _ = last_full_week()
-    weeks = [(newest - timedelta(days=7 * i)).isoformat() for i in range(body.weeks)]
-    tasks = {w: backfill_week.delay(asins, w).id for w in weeks}
+    weeks = [(newest - timedelta(days=7 * i)).isoformat() for i in range(body.skip_weeks, body.skip_weeks + body.weeks)]
+    tasks = {w: backfill_week.apply_async((asins, w), countdown=i * body.spacing_s).id for i, w in enumerate(weeks)}
     return {"asins": asins, "weeks": weeks, "tasks": tasks}
 
 
