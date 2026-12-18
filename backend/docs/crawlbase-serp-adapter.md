@@ -19,6 +19,8 @@ page contract consumed by `app.serp_normalizer.normalize_serp_pages`.
 - Collection is request-triggered only: no scheduler, automatic retries, parallel
   fan-out, or recurring collection is enabled. Each request is capped at two pages.
 - Crawlbase tokens are supplied at runtime and are never logged.
+- Amazon redirect responses are accepted only when Crawlbase itself reports success, the final URL remains on the requested marketplace host, the path is not a challenge/sign-in route, and usable SERP products are present.
+- Optional JavaScript rendering is controlled by `CRAWLBASE_JAVASCRIPT` (`true`/`false`, default `false`). Crawlbase may charge additional credits for rendered requests; enable only after confirming the account has JavaScript rendering enabled and the expected credit cost.
 
 ## Before production activation
 
@@ -34,7 +36,5 @@ Crawlbase documents the endpoint and scraper names at:
 https://crawlbase.com/docs/crawling-api
 https://crawlbase.com/docs/scraper-api
 
-The controlled ingestion endpoint is implemented, but production activation still
-requires applying the provider-batch migration and completing a live, seller-authorized
-smoke test. Do not enable recurring collection until request cost, scope and data
+The controlled ingestion endpoint and provider-batch migration are implemented. A live, seller-authorized smoke test is still required to validate Crawlbase's actual redirect envelope and output before rank history can be considered active. Do not enable recurring collection until request cost, scope and data
 quality have been verified.
