@@ -1,3 +1,5 @@
+import pytest
+
 from app.crawlbase_serp import (
     CrawlbaseError,
     build_amazon_search_url,
@@ -49,5 +51,3 @@ def test_parser_rejects_provider_or_origin_errors():
         parse_crawlbase_serp({"cb_status": 503, "body": {"products": []}},
                              page_number=1, source_url="https://www.amazon.com/s?k=wooden")
 
-
-import pytest
