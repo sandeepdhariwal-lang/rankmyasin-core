@@ -33,7 +33,7 @@ Counts are an inventory snapshot, not proof that records across the two stores r
 
 ## Required security boundary
 
-The current Worker source handles browser API routes directly and has no application-level user authentication in those handlers. The Core API's bearer token is a server credential and must never be exposed to browser JavaScript.
+The current Worker source handles browser API routes directly and has no application-level user authentication in those handlers. A Cloudflare Access application is already configured for `rank.rankmyasin.com` with a single-email allow policy; this is the current internal-beta front-door gate. The Worker must still validate the Access JWT and derive the account identity from the verified assertion before forwarding any request. The Core API's bearer token is a server credential and must never be exposed to browser JavaScript.
 
 Before the Worker proxies user data or writes to Core:
 1. Put an authenticated user boundary in front of the application (Cloudflare Access for a restricted internal beta, or proper product authentication for multi-user access).
