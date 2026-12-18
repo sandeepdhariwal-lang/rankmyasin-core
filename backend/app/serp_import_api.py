@@ -38,7 +38,7 @@ class ManualSerpImportRequest(BaseModel):
 
 
 class CrawlbaseCollectionRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    email: str = Field(min_length=3, max_length=254)
     keyword: str = Field(min_length=1, max_length=300)
     marketplace: Literal["US", "UK", "DE", "AU"]
     target_asins: list[str] = Field(min_length=1, max_length=5)
@@ -47,7 +47,10 @@ class CrawlbaseCollectionRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def clean_email(cls, value: str) -> str:
-        return value.strip().lower()
+        cleaned = value.strip().lower()
+        if cleaned.count("@") != 1 or "." not in cleaned.rsplit("@", 1)[1]:
+            raise ValueError("email must be a valid email address")
+        return cleaned
 
 
 @router.post("/track/provider/collect", status_code=201)
