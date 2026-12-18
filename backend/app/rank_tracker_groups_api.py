@@ -59,6 +59,13 @@ class KeywordGroupCompetitorBody(BaseModel):
         return value.strip().upper()
 
 
+def _marketplace_filter(marketplace: Market | None) -> tuple[str, dict[str, str]]:
+    """Build an optional predicate without binding an untyped NULL parameter."""
+    if marketplace is None:
+        return "", {}
+    return "AND g.marketplace = :marketplace", {"marketplace": marketplace}
+
+
 def _engine(request: Request):
     engine = getattr(request.app.state, "engine", None)
     if engine is None:
@@ -98,8 +105,9 @@ async def list_keyword_groups(
     marketplace: Market | None = Query(None),
 ):
     """List the caller's primary keyword trackers and latest organic readings."""
+    marketplace_clause, marketplace_params = _marketplace_filter(marketplace)
     async with _engine(request).begin() as conn:
-        rows = await fetch_all(conn, """
+        rows = await fetch_all(conn, f"""
             SELECT
                 g.id::text AS id,
                 p.id::text AS primary_keyword_id,
@@ -145,9 +153,9 @@ async def list_keyword_groups(
                 OFFSET 1 LIMIT 1
             ) previous ON TRUE
             WHERE u.email = :email
-              AND (:marketplace IS NULL OR g.marketplace = :marketplace)
+              {marketplace_clause}
             ORDER BY g.created_at DESC
-        """, email=email.strip().lower(), marketplace=marketplace)
+        """, email=email.strip().lower(), **marketplace_params)
     return {"tracks": [dict(row) for row in rows]}
 
 
