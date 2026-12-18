@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.serp_import import parse_manual_serp_import
+from app.serp_import import build_authorized_provider_serp_import, parse_manual_serp_import
 from app.serp_normalizer import SerpContractError
 
 
@@ -108,3 +108,28 @@ def test_wrong_schema_version_is_rejected():
     payload = {**BASE_PAYLOAD, "schema_version": 2}
     with pytest.raises(SerpContractError, match="schema_version must be 1"):
         parse_manual_serp_import(payload)
+
+
+def test_authorized_provider_import_keeps_provider_provenance_and_independent_ranks():
+    imported = build_authorized_provider_serp_import(
+        keyword="wooden baby rattle",
+        marketplace="US",
+        target_asins=["B0DH4KZMP5", "B0DH4HZN2Z"],
+        pages=[{
+            "page_number": 1,
+            "complete": True,
+            "results": [
+                {"asin": "B0DH4KZMP5", "placement": "organic", "position": 1},
+                {"asin": "B0DH4HZN2Z", "placement": "sponsored", "position": 2},
+            ],
+        }],
+        captured_at=datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc),
+        request_ids=["crawlbase-rid-123"],
+    )
+    assert imported.source_type == "authorized_provider"
+    assert imported.snapshot.source == "authorized_provider"
+    assert imported.source_reference == "crawlbase:amazon-serp:crawlbase-rid-123"
+    assert imported.snapshot.ranks["B0DH4KZMP5"].organic_rank == 1
+    assert imported.snapshot.ranks["B0DH4HZN2Z"].sponsored_rank == 1
+    assert imported.snapshot.ranks["B0DH4HZN2Z"].organic_rank is None
+    assert len(imported.import_checksum) == 64
