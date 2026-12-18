@@ -102,7 +102,7 @@ Send it to `POST /track/import` with `Authorization: Bearer $API_TOKEN` and `Con
 - Replaying the exact same import returns HTTP 200 with `duplicate: true`.
 - A different import for the same keyword, marketplace and capture date returns HTTP 409.
 - PostgreSQL enforces the permanent daily uniqueness rule. Redis serializes concurrent imports and caches the completed batch marker.
-- Rows for an ASIN not found in the checked pages are still persisted with a null organic rank and `not_found` presence.
+- Each tracked ASIN gets one snapshot row. Organic-only and sponsored-only appearances preserve the relevant rank; an ASIN absent from both placements is stored with both ranks null and `not_found` presence.
 - Imported snapshots are labelled `manual_import`. Synthetic QA and legacy unverified rows are retained but excluded from tracker history.
 - Daily `paying_twice` classification requires both organic and sponsored ranks to be within the top five for at least three consecutive observation days.
 
@@ -113,7 +113,7 @@ Send it to `POST /track/import` with `Authorization: Bearer $API_TOKEN` and `Con
 - An ASIN may have both ranks when it appears in both placements.
 - An ASIN found only in sponsored placements has a null organic rank, a non-null sponsored rank, and presence `sponsored_only`.
 - An ASIN absent from both placements is `not_found` with both ranks null.
-- A missing ASIN within the checked complete pages is `not_found`, with a null rank—not zero.
+- A missing ASIN within the checked complete pages is `not_found`, with both ranks null—not zero.
 - Repeated organic ASINs count at their earliest page/position.
 - Incomplete pages, page gaps, ambiguous placements, invalid ASINs and missing collection context are rejected.
 - The checksum is for idempotency and audit references; it is not proof that the source is authorized.
