@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from hashlib import sha256
+import os
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -151,6 +152,7 @@ async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, req
                     keyword=body.keyword,
                     marketplace=body.marketplace,
                     page_number=page_number,
+                    javascript=os.getenv("CRAWLBASE_JAVASCRIPT", "false").strip().lower() in {"1", "true", "yes", "on"},
                 )
                 acquired_pages.append({
                     "page_number": page.page_number,
