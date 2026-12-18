@@ -30,7 +30,7 @@ def normalize(pages, targets=(TARGET,)):
     )
 
 
-def test_sponsored_slots_do_not_increment_organic_rank():
+def test_sponsored_slots_are_excluded_from_organic_rank():
     snapshot = normalize([
         page(1, [
             item(OTHER, "sponsored", 1),
@@ -40,33 +40,26 @@ def test_sponsored_slots_do_not_increment_organic_rank():
     ])
     rank = snapshot.ranks[TARGET]
     assert rank.organic_rank == 2
-    assert rank.sponsored_rank is None
-    assert rank.presence == "found_organic_only"
+    assert rank.presence == "found_organic"
     assert snapshot.organic_depth == 2
-    assert snapshot.sponsored_depth == 1
+    assert not hasattr(rank, "sponsored_rank")
+    assert not hasattr(snapshot, "sponsored_depth")
 
 
-def test_sponsored_and_organic_ranks_are_tracked_separately_for_same_asin():
-    snapshot = normalize([
-        page(1, [
-            item(TARGET, "sponsored", 1),
-            item(OTHER, "organic", 2),
-            item(TARGET, "organic", 3),
-        ])
-    ])
+def test_sponsored_only_target_is_not_found_for_organic_mvp():
+    snapshot = normalize([page(1, [item(TARGET, "sponsored", 1)])])
     rank = snapshot.ranks[TARGET]
-    assert rank.organic_rank == 2
-    assert rank.sponsored_rank == 1
-    assert rank.presence == "found_organic_and_sponsored"
+    assert rank.organic_rank is None
+    assert rank.presence == "not_found"
+    assert snapshot.organic_depth == 0
 
 
-def test_duplicates_keep_earliest_occurrence_per_placement():
+def test_duplicates_keep_earliest_organic_occurrence():
     snapshot = normalize([
         page(1, [item(TARGET, "organic", 1), item(OTHER, "organic", 2)]),
         page(2, [item(TARGET, "organic", 1), item(TARGET, "sponsored", 2)]),
     ])
     assert snapshot.ranks[TARGET].organic_rank == 1
-    assert snapshot.ranks[TARGET].sponsored_rank == 1
     assert snapshot.organic_depth == 2
 
 
@@ -106,12 +99,11 @@ def test_incomplete_page_is_rejected():
         normalize([incomplete])
 
 
-def test_empty_checked_page_returns_not_found_with_null_ranks():
+def test_empty_checked_page_returns_not_found_with_null_rank():
     snapshot = normalize([page(1, [])])
     rank = snapshot.ranks[TARGET]
     assert rank.presence == "not_found"
     assert rank.organic_rank is None
-    assert rank.sponsored_rank is None
     assert snapshot.organic_depth == 0
     assert snapshot.pages_checked == (1,)
 
@@ -129,7 +121,6 @@ def test_target_beyond_checked_depth_is_not_found_not_zero():
     rank = snapshot.ranks[TARGET]
     assert rank.presence == "not_found"
     assert rank.organic_rank is None
-    assert rank.sponsored_rank is None
 
 
 def test_capture_requires_timezone_aware_timestamp():
