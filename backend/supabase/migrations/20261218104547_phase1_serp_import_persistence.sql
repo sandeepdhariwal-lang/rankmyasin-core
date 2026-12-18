@@ -21,7 +21,7 @@ CREATE TABLE public.serp_import_batches (
     captured_date date NOT NULL,
     captured_at timestamptz NOT NULL,
     source_type text NOT NULL DEFAULT 'manual_import'
-        CHECK (source_type = 'manual_import'),
+        CHECK (source_type IN ('manual_import', 'authorized_provider')),
     source_reference text NOT NULL CHECK (btrim(source_reference) <> ''),
     search_location text NOT NULL CHECK (btrim(search_location) <> ''),
     language_code text NOT NULL CHECK (btrim(language_code) <> ''),
