@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from hashlib import sha256
 from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import get_settings
+from app.db import fetch_one
 from app.crawlbase_serp import CrawlbaseError, fetch_crawlbase_serp_page
 from app.serp_import import build_authorized_provider_serp_import, parse_manual_serp_import
 from app.serp_normalizer import SerpContractError
@@ -66,60 +69,128 @@ async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, req
     if engine is None or redis is None:
         raise HTTPException(503, "rank tracker storage is not ready")
 
-    acquired_pages = []
-    request_ids: list[str | None] = []
+    captured_at = datetime.now(timezone.utc)
+    day = captured_at.date()
+    scope_hash = sha256(f"{body.email}\\0{body.keyword.casefold()}".encode("utf-8")).hexdigest()
+    lock_base = f"rankmyasin:crawlbase-collect:v1:{body.marketplace}:{day.isoformat()}:{scope_hash}"
+    lock_key, done_key = f"{lock_base}:lock", f"{lock_base}:done"
+    lock_token = uuid4().hex
+
     try:
-        # Deliberately sequential, with no automatic retries or background fan-out.
-        for page_number in range(1, body.pages + 1):
-            page = await fetch_crawlbase_serp_page(
-                token=token.get_secret_value(),
+        if await redis.get(done_key):
+            raise HTTPException(409, "a provider collection for this keyword already completed today")
+        acquired = await redis.set(lock_key, lock_token, nx=True, ex=180)
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(503, "provider collection lock is unavailable") from exc
+    if not acquired:
+        raise HTTPException(409, "a provider collection for this keyword is already running")
+
+    try:
+        # Validate ownership and daily uniqueness before spending on a provider request.
+        async with engine.begin() as conn:
+            for asin in body.target_asins:
+                tracked = await fetch_one(conn, """
+                    SELECT tk.id
+                    FROM public.tracker_users u
+                    JOIN public.tracked_asins ta ON ta.user_id = u.id
+                    JOIN public.tracked_keywords tk ON tk.tracked_asin_id = ta.id
+                    WHERE u.email = :email
+                      AND ta.asin = :asin
+                      AND ta.marketplace = :marketplace
+                      AND lower(tk.keyword) = lower(:keyword)
+                """, email=body.email, asin=asin.strip().upper(),
+                     marketplace=body.marketplace, keyword=body.keyword)
+                if not tracked:
+                    raise HTTPException(404, f"{asin} and keyword '{body.keyword}' must be tracked by this account")
+
+            existing = await fetch_one(conn, """
+                SELECT id FROM public.serp_import_batches
+                WHERE lower(keyword) = lower(:keyword)
+                  AND marketplace = :marketplace
+                  AND captured_date = :captured_date
+            """, keyword=body.keyword, marketplace=body.marketplace, captured_date=day)
+            if existing:
+                raise HTTPException(409, "this keyword already has an import for this marketplace and date")
+            legacy = await fetch_one(conn, """
+                SELECT count(*)::integer AS n
+                FROM public.public_serp_snapshots
+                WHERE lower(keyword) = lower(:keyword)
+                  AND marketplace = :marketplace
+                  AND captured_date = :captured_date
+            """, keyword=body.keyword, marketplace=body.marketplace, captured_date=day)
+            if int(legacy["n"]):
+                raise HTTPException(409, "rank rows already exist for this keyword/date; reconcile before collecting")
+
+        acquired_pages = []
+        request_ids: list[str | None] = []
+        try:
+            # Deliberately sequential, with no automatic retries or background fan-out.
+            for page_number in range(1, body.pages + 1):
+                page = await fetch_crawlbase_serp_page(
+                    token=token.get_secret_value(),
+                    keyword=body.keyword,
+                    marketplace=body.marketplace,
+                    page_number=page_number,
+                )
+                acquired_pages.append({
+                    "page_number": page.page_number,
+                    "complete": page.complete,
+                    "results": page.results,
+                })
+                request_ids.append(page.request_id)
+
+            imported = build_authorized_provider_serp_import(
                 keyword=body.keyword,
                 marketplace=body.marketplace,
-                page_number=page_number,
+                target_asins=body.target_asins,
+                pages=acquired_pages,
+                captured_at=captured_at,
+                request_ids=request_ids,
             )
-            acquired_pages.append({
-                "page_number": page.page_number,
-                "complete": page.complete,
-                "results": page.results,
-            })
-            request_ids.append(page.request_id)
+        except CrawlbaseError as exc:
+            raise HTTPException(502, f"Crawlbase acquisition failed: {exc}") from exc
+        except SerpContractError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
-        imported = build_authorized_provider_serp_import(
-            keyword=body.keyword,
-            marketplace=body.marketplace,
-            target_asins=body.target_asins,
-            pages=acquired_pages,
-            captured_at=datetime.now(timezone.utc),
-            request_ids=request_ids,
-        )
-    except CrawlbaseError as exc:
-        raise HTTPException(502, f"Crawlbase acquisition failed: {exc}") from exc
-    except SerpContractError as exc:
-        raise HTTPException(422, str(exc)) from exc
+        try:
+            result = await persist_manual_serp_import(
+                engine=engine,
+                redis=redis,
+                email=body.email,
+                imported=imported,
+            )
+        except SerpImportBusy as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except SerpImportConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except SerpImportScopeError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except SerpImportUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
 
-    try:
-        result = await persist_manual_serp_import(
-            engine=engine,
-            redis=redis,
-            email=body.email,
-            imported=imported,
-        )
-    except SerpImportBusy as exc:
-        raise HTTPException(409, str(exc)) from exc
-    except SerpImportConflict as exc:
-        raise HTTPException(409, str(exc)) from exc
-    except SerpImportScopeError as exc:
-        raise HTTPException(404, str(exc)) from exc
-    except SerpImportUnavailable as exc:
-        raise HTTPException(503, str(exc)) from exc
+        try:
+            await redis.set(done_key, result["batch_id"], ex=48 * 60 * 60)
+        except Exception:  # noqa: BLE001
+            # The PostgreSQL daily unique key remains authoritative if this cache write fails.
+            pass
+        return JSONResponse(status_code=200 if result["duplicate"] else 201, content={
+            **result,
+            "source_type": "authorized_provider",
+            "provider": "crawlbase",
+            "pages_requested": body.pages,
+            "request_ids": request_ids,
+        })
+    finally:
+        try:
+            await redis.eval(
+                "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+                1, lock_key, lock_token,
+            )
+        except Exception:  # noqa: BLE001
+            pass
 
-    return JSONResponse(status_code=200 if result["duplicate"] else 201, content={
-        **result,
-        "source_type": "authorized_provider",
-        "provider": "crawlbase",
-        "pages_requested": body.pages,
-        "request_ids": request_ids,
-    })
 
 
 @router.post("/track/import")
