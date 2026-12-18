@@ -61,6 +61,10 @@ def require_token(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) 
         raise HTTPException(401, "invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
 
 
+from app.rank_tracker_api import router as rank_tracker_router
+app.include_router(rank_tracker_router, dependencies=[Depends(require_token)])
+
+
 async def _asin_row(asin: str) -> dict:
     async with app.state.engine.begin() as conn:
         row = await fetch_one(conn, "SELECT asin_id, asin FROM public.asins WHERE tenant_id=:t AND asin=:a",
