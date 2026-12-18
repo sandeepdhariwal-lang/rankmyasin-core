@@ -44,12 +44,17 @@ def test_redis_dedup_keys_separate_marketplace_and_capture_date():
     assert key != other_day
 
 
-def test_rank_payload_keeps_not_found_as_null_not_zero():
+def test_rank_payload_keeps_both_missing_placements_as_null_not_zero():
     imported = sample_import()
     payload = _rank_payload(imported)
-    assert payload["B0DH4KZMP5"] == {"organic_rank": 1, "presence": "found_organic"}
-    assert payload["B0DH4HZN2Z"] == {"organic_rank": None, "presence": "not_found"}
+    assert payload["B0DH4KZMP5"] == {
+        "organic_rank": 1, "sponsored_rank": None, "presence": "found_organic"
+    }
+    assert payload["B0DH4HZN2Z"] == {
+        "organic_rank": None, "sponsored_rank": 1, "presence": "sponsored_only"
+    }
     assert payload["B0DH4HZN2Z"]["organic_rank"] is None
+    assert payload["B0DH4HZN2Z"]["sponsored_rank"] == 1
 
 
 def test_checksum_changes_when_source_provenance_changes():

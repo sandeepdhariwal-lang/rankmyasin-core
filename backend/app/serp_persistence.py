@@ -1,4 +1,4 @@
-"""Atomic persistence for organic-only manual SERP imports."""
+"""Atomic persistence for dual-rank manual SERP imports."""
 from __future__ import annotations
 
 import hashlib
@@ -53,6 +53,7 @@ def _rank_payload(imported: ManualSerpImport) -> dict[str, dict[str, Any]]:
     return {
         asin: {
             "organic_rank": rank.organic_rank,
+            "sponsored_rank": rank.sponsored_rank,
             "presence": rank.presence,
         }
         for asin, rank in imported.snapshot.ranks.items()
@@ -70,6 +71,7 @@ async def persist_manual_serp_import(
 
     PostgreSQL's unique batch key is authoritative and permanent. Redis serializes
     concurrent requests and caches the completed day's checksum for a short period.
+    Both placement ranks are persisted; a missing placement remains NULL.
     """
     snapshot = imported.snapshot
     targets = list(snapshot.ranks)
@@ -131,8 +133,10 @@ async def persist_manual_serp_import(
                     FROM public.public_serp_snapshots
                     WHERE import_batch_id = :batch_id
                 """, batch_id=existing_batch["id"])
-                organic_count = await fetch_one(conn, """
-                    SELECT count(*)::integer AS n
+                result_counts = await fetch_one(conn, """
+                    SELECT
+                        count(*) FILTER (WHERE organic_rank IS NOT NULL)::integer AS organic,
+                        count(*) FILTER (WHERE sponsored_rank IS NOT NULL)::integer AS sponsored
                     FROM public.serp_import_result_rows
                     WHERE import_batch_id = :batch_id
                 """, batch_id=existing_batch["id"])
@@ -143,7 +147,8 @@ async def persist_manual_serp_import(
                     "marketplace": snapshot.marketplace,
                     "captured_date": captured_date.isoformat(),
                     "snapshots_written": int(existing_count["n"]),
-                    "organic_results_written": int(organic_count["n"]),
+                    "organic_results_written": int(result_counts["organic"]),
+                    "sponsored_results_written": int(result_counts["sponsored"]),
                     "ranks": _rank_payload(imported),
                 }
             else:
@@ -174,11 +179,11 @@ async def persist_manual_serp_import(
                     INSERT INTO public.serp_import_batches (
                         keyword, marketplace, captured_date, captured_at, source_type,
                         source_reference, search_location, language_code, device,
-                        import_checksum, organic_depth, pages_checked
+                        import_checksum, organic_depth, sponsored_depth, pages_checked
                     ) VALUES (
                         :keyword, :marketplace, :captured_date, :captured_at, 'manual_import',
                         :source_reference, :search_location, :language_code, :device,
-                        :import_checksum, :organic_depth, CAST(:pages_checked AS smallint[])
+                        :import_checksum, :organic_depth, :sponsored_depth, CAST(:pages_checked AS smallint[])
                     )
                     RETURNING id
                 """, keyword=snapshot.keyword, marketplace=snapshot.marketplace,
@@ -187,21 +192,24 @@ async def persist_manual_serp_import(
                      search_location=imported.search_location,
                      language_code=imported.language_code, device=imported.device,
                      import_checksum=imported.import_checksum,
-                     organic_depth=snapshot.organic_depth, pages_checked=list(snapshot.pages_checked))
+                     organic_depth=snapshot.organic_depth, sponsored_depth=snapshot.sponsored_depth,
+                     pages_checked=list(snapshot.pages_checked))
                 batch_id = batch["id"]
 
-                organic_results_written = 0
-                for result_asin, organic_rank in snapshot.organic_results.items():
+                organic_results_written = len(snapshot.organic_results)
+                sponsored_results_written = len(snapshot.sponsored_results)
+                all_result_asins = set(snapshot.organic_results) | set(snapshot.sponsored_results)
+                for result_asin in all_result_asins:
                     await conn.execute(text("""
                         INSERT INTO public.serp_import_result_rows (
-                            import_batch_id, asin, organic_rank
-                        ) VALUES (:batch_id, :asin, :organic_rank)
+                            import_batch_id, asin, organic_rank, sponsored_rank
+                        ) VALUES (:batch_id, :asin, :organic_rank, :sponsored_rank)
                     """), {
                         "batch_id": batch_id,
                         "asin": result_asin,
-                        "organic_rank": organic_rank,
+                        "organic_rank": snapshot.organic_results.get(result_asin),
+                        "sponsored_rank": snapshot.sponsored_results.get(result_asin),
                     })
-                    organic_results_written += 1
 
                 written = 0
                 for asin, rank in snapshot.ranks.items():
@@ -210,12 +218,12 @@ async def persist_manual_serp_import(
                             keyword, marketplace, asin, organic_rank, sponsored_rank,
                             captured_date, source_type, import_batch_id
                         ) VALUES (
-                            :keyword, :marketplace, :asin, :organic_rank, NULL,
+                            :keyword, :marketplace, :asin, :organic_rank, :sponsored_rank,
                             :captured_date, 'manual_import', :batch_id
                         )
                         RETURNING id
                     """, keyword=snapshot.keyword, marketplace=snapshot.marketplace,
-                         asin=asin, organic_rank=rank.organic_rank,
+                         asin=asin, organic_rank=rank.organic_rank, sponsored_rank=rank.sponsored_rank,
                          captured_date=captured_date, batch_id=batch_id)
                     if not row:
                         raise SerpImportConflict(
@@ -236,11 +244,12 @@ async def persist_manual_serp_import(
                     await conn.execute(text("""
                         UPDATE public.tracked_keywords
                         SET status = :status, last_organic_rank = :organic_rank,
-                            last_sponsored_rank = NULL, updated_at = now()
+                            last_sponsored_rank = :sponsored_rank, updated_at = now()
                         WHERE id = :keyword_id
                     """), {
                         "status": classification["status"],
                         "organic_rank": rank.organic_rank,
+                        "sponsored_rank": rank.sponsored_rank,
                         "keyword_id": tracked_keywords[asin],
                     })
 
@@ -252,6 +261,7 @@ async def persist_manual_serp_import(
                     "captured_date": captured_date.isoformat(),
                     "snapshots_written": written,
                     "organic_results_written": organic_results_written,
+                    "sponsored_results_written": sponsored_results_written,
                     "ranks": _rank_payload(imported),
                 }
 

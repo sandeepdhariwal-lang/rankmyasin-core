@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This is the approved import-first entry point for organic-rank observations. It validates an externally supplied search-result export without making any Amazon requests and without writing to a database.
+This is the approved import-first entry point for separate organic- and sponsored-rank observations. It validates an externally supplied search-result export without making any Amazon requests and without writing to a database.
 
-Only import data you are entitled to collect and use. The input should contain ASINs, placement type and position, not copied titles, images, prices, reviews or other unnecessary Amazon content.
+Only import data you are entitled to collect and use. The input should contain ASINs, explicit placement type and within-page position, not copied titles, images, prices, reviews or other unnecessary Amazon content.
 
 ## Required fields
 
@@ -61,7 +61,7 @@ From the repository's `backend` directory:
 python -m scripts.validate_serp_import --input /path/to/serp-import.json
 ```
 
-The command prints normalized organic ranks, provenance metadata and a SHA-256 checksum. It does not persist data.
+The command prints normalized organic and sponsored ranks, provenance metadata and a SHA-256 checksum. It does not persist data.
 
 ## Persist one daily observation
 
@@ -98,18 +98,22 @@ Send it to `POST /track/import` with `Authorization: Bearer $API_TOKEN` and `Con
 
 - Each target ASIN and the keyword must already be tracked by the supplied email.
 - The internal beta currently allows at most five target ASINs in one import.
-- A successful new batch returns HTTP 201 and writes one snapshot per target ASIN.
+- A successful new batch returns HTTP 201 and writes one snapshot per target ASIN, including both rank fields when observed.
 - Replaying the exact same import returns HTTP 200 with `duplicate: true`.
 - A different import for the same keyword, marketplace and capture date returns HTTP 409.
 - PostgreSQL enforces the permanent daily uniqueness rule. Redis serializes concurrent imports and caches the completed batch marker.
-- Rows for an ASIN not found in the checked pages are still persisted with a null organic rank and `not_found` presence.
+- Each tracked ASIN gets one snapshot row. Organic-only and sponsored-only appearances preserve the relevant rank; an ASIN absent from both placements is stored with both ranks null and `not_found` presence.
 - Imported snapshots are labelled `manual_import`. Synthetic QA and legacy unverified rows are retained but excluded from tracker history.
+- Daily `paying_twice` classification requires both organic and sponsored ranks to be within the top five for at least three consecutive observation days.
 
 ## Important semantics
 
-- Rank is counted among unique organic ASINs only; sponsored entries do not increment it.
-- An ASIN found only in sponsored placements is `not_found` for this organic-only MVP.
-- A missing ASIN within the checked complete pages is `not_found`, with a null rank—not zero.
+- Organic rank is counted among unique organic ASINs only; sponsored entries never increment it.
+- Sponsored rank is counted independently among unique sponsored ASINs only; organic entries never increment it.
+- An ASIN may have both ranks when it appears in both placements.
+- An ASIN found only in sponsored placements has a null organic rank, a non-null sponsored rank, and presence `sponsored_only`.
+- An ASIN absent from both placements is `not_found` with both ranks null.
+- A missing ASIN within the checked complete pages is `not_found`, with both ranks null—not zero.
 - Repeated organic ASINs count at their earliest page/position.
 - Incomplete pages, page gaps, ambiguous placements, invalid ASINs and missing collection context are rejected.
 - The checksum is for idempotency and audit references; it is not proof that the source is authorized.

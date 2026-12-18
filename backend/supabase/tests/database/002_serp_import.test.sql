@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(6);
+SELECT plan(7);
 
 SELECT has_table(
     'public',
@@ -14,6 +14,13 @@ SELECT has_column(
     'serp_import_batches',
     'import_checksum',
     'each import batch has a checksum'
+);
+
+SELECT has_column(
+    'public',
+    'serp_import_batches',
+    'sponsored_depth',
+    'each import batch records sponsored-result depth'
 );
 
 SELECT has_column(

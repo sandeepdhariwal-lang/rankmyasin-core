@@ -104,7 +104,7 @@ async def list_keyword_groups(
     email: str = Query(..., min_length=3, max_length=254),
     marketplace: Market | None = Query(None),
 ):
-    """List the caller's primary keyword trackers and latest organic readings."""
+    """List the caller's primary keyword trackers and latest dual-rank readings."""
     marketplace_clause, marketplace_params = _marketplace_filter(marketplace)
     async with _engine(request).begin() as conn:
         rows = await fetch_all(conn, f"""
@@ -120,20 +120,23 @@ async def list_keyword_groups(
                 (SELECT GREATEST(COUNT(*) - 1, 0)::integer
                    FROM public.tracked_keywords member
                   WHERE member.keyword_group_id = g.id) AS competitor_count,
+                p.status AS keyword_status,
                 latest.organic_rank AS latest_rank,
+                latest.sponsored_rank AS latest_sponsored_rank,
                 CASE
                     WHEN latest.id IS NULL THEN NULL
                     WHEN latest.organic_rank IS NULL THEN 'not_found'
                     ELSE 'found'
                 END AS latest_status,
-                previous.organic_rank AS previous_rank
+                previous.organic_rank AS previous_rank,
+                previous.sponsored_rank AS previous_sponsored_rank
             FROM public.tracker_users u
             JOIN public.tracker_keyword_groups g ON g.user_id = u.id
             JOIN public.tracked_asins primary_asin ON primary_asin.id = g.primary_tracked_asin_id
             JOIN public.tracked_keywords p
               ON p.keyword_group_id = g.id AND p.track_role = 'primary'
             LEFT JOIN LATERAL (
-                SELECT s.id, s.organic_rank
+                SELECT s.id, s.organic_rank, s.sponsored_rank
                 FROM public.public_serp_snapshots s
                 WHERE lower(s.keyword) = lower(g.keyword)
                   AND s.marketplace = g.marketplace
@@ -143,7 +146,7 @@ async def list_keyword_groups(
                 LIMIT 1
             ) latest ON TRUE
             LEFT JOIN LATERAL (
-                SELECT s.organic_rank
+                SELECT s.organic_rank, s.sponsored_rank
                 FROM public.public_serp_snapshots s
                 WHERE lower(s.keyword) = lower(g.keyword)
                   AND s.marketplace = g.marketplace
@@ -242,7 +245,7 @@ async def get_keyword_group(
     request: Request,
     email: str = Query(..., min_length=3, max_length=254),
 ):
-    """Return group membership, the latest imported organic results and tracked ranks."""
+    """Return group membership and the latest organic + sponsored observations."""
     async with _engine(request).begin() as conn:
         group = await _owned_group(conn, group_id, email)
         tracked = await fetch_all(conn, """
@@ -254,7 +257,7 @@ async def get_keyword_group(
         """, group_id=group_id)
 
         latest_batch = await fetch_one(conn, """
-            SELECT id, captured_at, source_type, pages_checked
+            SELECT id, captured_at, source_type, pages_checked, organic_depth, sponsored_depth
             FROM public.serp_import_batches
             WHERE lower(keyword) = lower(:keyword) AND marketplace = :marketplace
             ORDER BY captured_date DESC, created_at DESC
@@ -262,12 +265,22 @@ async def get_keyword_group(
         """, keyword=group["keyword"], marketplace=group["marketplace"])
 
         results = []
+        sponsored_results = []
         if latest_batch:
             results = await fetch_all(conn, """
-                SELECT asin, organic_rank
+                SELECT asin, organic_rank, sponsored_rank
                 FROM public.serp_import_result_rows
                 WHERE import_batch_id = :batch_id
+                  AND organic_rank IS NOT NULL
                 ORDER BY organic_rank
+                LIMIT 20
+            """, batch_id=latest_batch["id"])
+            sponsored_results = await fetch_all(conn, """
+                SELECT asin, organic_rank, sponsored_rank
+                FROM public.serp_import_result_rows
+                WHERE import_batch_id = :batch_id
+                  AND sponsored_rank IS NOT NULL
+                ORDER BY sponsored_rank
                 LIMIT 20
             """, batch_id=latest_batch["id"])
 
@@ -278,15 +291,19 @@ async def get_keyword_group(
                 tk.track_role,
                 latest.captured_date AS checked_at,
                 latest.organic_rank,
+                latest.sponsored_rank,
                 CASE
-                    WHEN latest.id IS NULL THEN 'not_found'
-                    WHEN latest.organic_rank IS NULL THEN 'not_found'
+                    WHEN latest.id IS NULL OR latest.organic_rank IS NULL THEN 'not_found'
                     ELSE 'found'
-                END AS status
+                END AS status,
+                CASE
+                    WHEN latest.id IS NULL OR latest.sponsored_rank IS NULL THEN 'not_found'
+                    ELSE 'found'
+                END AS sponsored_status
             FROM public.tracked_keywords tk
             JOIN public.tracked_asins ta ON ta.id = tk.tracked_asin_id
             LEFT JOIN LATERAL (
-                SELECT s.id, s.captured_date, s.organic_rank
+                SELECT s.id, s.captured_date, s.organic_rank, s.sponsored_rank
                 FROM public.public_serp_snapshots s
                 WHERE lower(s.keyword) = lower(:keyword)
                   AND s.marketplace = :marketplace
@@ -314,10 +331,13 @@ async def get_keyword_group(
                 "checked_at": latest_batch["captured_at"].isoformat(),
                 "provider": latest_batch["source_type"],
                 "pages_checked": len(latest_batch["pages_checked"]),
+                "organic_depth": latest_batch["organic_depth"],
+                "sponsored_depth": latest_batch["sponsored_depth"],
             }
             if latest_batch else None
         ),
         "results": [dict(row) for row in results],
+        "sponsored_results": [dict(row) for row in sponsored_results],
         "latest_ranks": [dict(row) for row in latest_ranks],
     }
 
@@ -406,7 +426,9 @@ async def keyword_group_history(
             SELECT
                 s.captured_date AS checked_at,
                 s.organic_rank,
+                s.sponsored_rank,
                 CASE WHEN s.organic_rank IS NULL THEN 'not_found' ELSE 'found' END AS status,
+                CASE WHEN s.sponsored_rank IS NULL THEN 'not_found' ELSE 'found' END AS sponsored_status,
                 COALESCE(cardinality(b.pages_checked), 0) AS pages_checked,
                 s.source_type AS provider
             FROM public.public_serp_snapshots s

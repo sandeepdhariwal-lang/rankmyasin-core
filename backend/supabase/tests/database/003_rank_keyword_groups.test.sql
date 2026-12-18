@@ -1,10 +1,11 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(8);
+SELECT plan(9);
 
 SELECT has_table('public', 'tracker_keyword_groups', 'keyword group table exists');
 SELECT has_table('public', 'serp_import_result_rows', 'full organic result rows are persisted per import batch');
+SELECT has_column('public', 'serp_import_result_rows', 'sponsored_rank', 'result rows preserve sponsored placement rank');
 SELECT has_column('public', 'tracked_keywords', 'keyword_group_id', 'tracked keywords belong to a keyword group');
 SELECT has_column('public', 'tracked_keywords', 'track_role', 'tracked keywords distinguish primary and competitor ASINs');
 

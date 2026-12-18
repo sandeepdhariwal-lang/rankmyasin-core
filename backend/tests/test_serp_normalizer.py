@@ -30,45 +30,70 @@ def normalize(pages, targets=(TARGET,)):
     )
 
 
-def test_sponsored_slots_are_excluded_from_organic_rank():
+def test_organic_and_sponsored_ranks_are_calculated_independently():
     snapshot = normalize([
         page(1, [
             item(OTHER, "sponsored", 1),
             item(THIRD, "organic", 2),
-            item(TARGET, "organic", 3),
+            item(TARGET, "sponsored", 3),
+            item(TARGET, "organic", 4),
         ])
     ])
     rank = snapshot.ranks[TARGET]
     assert rank.organic_rank == 2
+    assert rank.sponsored_rank == 2
     assert rank.presence == "found_organic"
     assert snapshot.organic_depth == 2
-    assert not hasattr(rank, "sponsored_rank")
-    assert not hasattr(snapshot, "sponsored_depth")
+    assert snapshot.sponsored_depth == 2
+    assert snapshot.organic_results == {THIRD: 1, TARGET: 2}
+    assert snapshot.sponsored_results == {OTHER: 1, TARGET: 2}
 
 
-def test_sponsored_only_target_is_not_found_for_organic_mvp():
-    snapshot = normalize([page(1, [item(TARGET, "sponsored", 1)])])
+def test_sponsored_only_target_has_sponsored_rank_but_no_organic_rank():
+    snapshot = normalize([page(1, [
+        item(OTHER, "organic", 1),
+        item(TARGET, "sponsored", 2),
+    ])])
     rank = snapshot.ranks[TARGET]
     assert rank.organic_rank is None
+    assert rank.sponsored_rank == 1
+    assert rank.presence == "sponsored_only"
+    assert snapshot.organic_depth == 1
+    assert snapshot.sponsored_depth == 1
+
+
+def test_missing_target_is_not_found_in_either_placement():
+    snapshot = normalize([page(1, [item(OTHER, "organic", 1)])])
+    rank = snapshot.ranks[TARGET]
+    assert rank.organic_rank is None
+    assert rank.sponsored_rank is None
     assert rank.presence == "not_found"
-    assert snapshot.organic_depth == 0
 
 
-def test_duplicates_keep_earliest_organic_occurrence():
+def test_duplicates_keep_earliest_occurrence_per_placement():
     snapshot = normalize([
         page(1, [item(TARGET, "organic", 1), item(OTHER, "organic", 2)]),
         page(2, [item(TARGET, "organic", 1), item(TARGET, "sponsored", 2)]),
     ])
     assert snapshot.ranks[TARGET].organic_rank == 1
+    assert snapshot.ranks[TARGET].sponsored_rank == 1
     assert snapshot.organic_depth == 2
+    assert snapshot.sponsored_depth == 1
 
 
-def test_page_two_rank_continues_from_page_one():
+def test_page_two_rank_continues_independently_for_both_placements():
     snapshot = normalize([
-        page(1, [item(OTHER, "organic", 1), item(THIRD, "organic", 2)]),
-        page(2, [item(TARGET, "organic", 1)]),
+        page(1, [
+            item(OTHER, "organic", 1),
+            item(THIRD, "sponsored", 2),
+        ]),
+        page(2, [
+            item("B0DH4LSX6C", "organic", 1),
+            item(TARGET, "sponsored", 2),
+        ]),
     ])
-    assert snapshot.ranks[TARGET].organic_rank == 3
+    assert snapshot.ranks[TARGET].organic_rank is None
+    assert snapshot.ranks[TARGET].sponsored_rank == 2
     assert snapshot.pages_checked == (1, 2)
 
 
@@ -99,12 +124,14 @@ def test_incomplete_page_is_rejected():
         normalize([incomplete])
 
 
-def test_empty_checked_page_returns_not_found_with_null_rank():
+def test_empty_checked_page_returns_not_found_with_null_ranks():
     snapshot = normalize([page(1, [])])
     rank = snapshot.ranks[TARGET]
     assert rank.presence == "not_found"
     assert rank.organic_rank is None
+    assert rank.sponsored_rank is None
     assert snapshot.organic_depth == 0
+    assert snapshot.sponsored_depth == 0
     assert snapshot.pages_checked == (1,)
 
 
@@ -121,6 +148,7 @@ def test_target_beyond_checked_depth_is_not_found_not_zero():
     rank = snapshot.ranks[TARGET]
     assert rank.presence == "not_found"
     assert rank.organic_rank is None
+    assert rank.sponsored_rank is None
 
 
 def test_capture_requires_timezone_aware_timestamp():
@@ -149,7 +177,7 @@ def test_snapshot_preserves_source_and_measurement_context():
     assert snapshot.pages_checked == (1,)
 
 
-def test_snapshot_exposes_all_unique_organic_results_for_keyword_intelligence():
+def test_snapshot_exposes_all_unique_results_for_both_placements():
     snapshot = normalize([
         page(1, [
             item(OTHER, "organic", 1),
@@ -158,6 +186,8 @@ def test_snapshot_exposes_all_unique_organic_results_for_keyword_intelligence():
         ]),
         page(2, [
             item(OTHER, "organic", 1),
+            item("B0DH4LSX6C", "sponsored", 2),
         ]),
     ])
     assert snapshot.organic_results == {OTHER: 1, THIRD: 2}
+    assert snapshot.sponsored_results == {TARGET: 1, "B0DH4LSX6C": 2}
