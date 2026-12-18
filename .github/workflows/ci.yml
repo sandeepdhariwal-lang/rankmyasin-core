@@ -83,6 +83,9 @@ jobs:
       - name: Start local Supabase database (migrations + seed)
         run: supabase db start
 
+      - name: Manual SERP import persistence (local Postgres + Redis only)
+        run: python -m scripts.test_serp_import_persistence
+
       - name: Database lint
         run: supabase db lint --level warning --fail-on error
 
