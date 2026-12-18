@@ -30,7 +30,7 @@ BASE_PAYLOAD = {
 }
 
 
-def test_manual_import_preserves_measurement_context_and_organic_only_ranks():
+def test_manual_import_preserves_measurement_context_and_dual_ranks():
     result = parse_manual_serp_import(BASE_PAYLOAD)
     assert result.source_reference == "seller-export-2026-12-18.json"
     assert result.search_location == "United States"
@@ -39,7 +39,12 @@ def test_manual_import_preserves_measurement_context_and_organic_only_ranks():
     assert result.snapshot.source == "manual_import"
     assert result.snapshot.captured_at == datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
     assert result.snapshot.ranks["B0DH4KZMP5"].organic_rank == 1
-    assert result.snapshot.ranks["B0DH4HZN2Z"].presence == "not_found"
+    assert result.snapshot.ranks["B0DH4KZMP5"].sponsored_rank is None
+    assert result.snapshot.ranks["B0DH4HZN2Z"].organic_rank is None
+    assert result.snapshot.ranks["B0DH4HZN2Z"].sponsored_rank == 1
+    assert result.snapshot.ranks["B0DH4HZN2Z"].presence == "sponsored_only"
+    assert result.snapshot.organic_depth == 1
+    assert result.snapshot.sponsored_depth == 1
     assert len(result.import_checksum) == 64
 
 
