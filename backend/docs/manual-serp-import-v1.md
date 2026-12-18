@@ -53,7 +53,7 @@ The positions below are illustrative only; they are not an observation or histor
 }
 ```
 
-## Validate locally
+## Validate locally without writing
 
 From the repository's `backend` directory:
 
@@ -61,7 +61,49 @@ From the repository's `backend` directory:
 python -m scripts.validate_serp_import --input /path/to/serp-import.json
 ```
 
-The command prints the normalized organic ranks, provenance metadata and a SHA-256 checksum. It does not persist data.
+The command prints normalized organic ranks, provenance metadata and a SHA-256 checksum. It does not persist data.
+
+## Persist one daily observation
+
+The authenticated API accepts an envelope containing the tracked account email and the import object:
+
+```json
+{
+  "email": "your-tracker-email@example.com",
+  "import": {
+    "schema_version": 1,
+    "source": "manual_import",
+    "source_reference": "seller-export-2026-12-18.json",
+    "captured_at": "2026-12-18T10:00:00Z",
+    "search_location": "United States",
+    "language_code": "en_US",
+    "device": "desktop",
+    "keyword": "wooden baby rattle",
+    "marketplace": "US",
+    "target_asins": ["B0DH4KZMP5"],
+    "pages": [
+      {
+        "page_number": 1,
+        "complete": true,
+        "results": [
+          {"asin": "B0DH4KZMP5", "placement": "organic", "position": 2}
+        ]
+      }
+    ]
+  }
+}
+```
+
+Send it to `POST /track/import` with `Authorization: Bearer $API_TOKEN` and `Content-Type: application/json`.
+
+- Each target ASIN and the keyword must already be tracked by the supplied email.
+- The internal beta currently allows at most five target ASINs in one import.
+- A successful new batch returns HTTP 201 and writes one snapshot per target ASIN.
+- Replaying the exact same import returns HTTP 200 with `duplicate: true`.
+- A different import for the same keyword, marketplace and capture date returns HTTP 409.
+- PostgreSQL enforces the permanent daily uniqueness rule. Redis serializes concurrent imports and caches the completed batch marker.
+- Rows for an ASIN not found in the checked pages are still persisted with a null organic rank and `not_found` presence.
+- Imported snapshots are labelled `manual_import`. Synthetic QA and legacy unverified rows are retained but excluded from tracker history.
 
 ## Important semantics
 
