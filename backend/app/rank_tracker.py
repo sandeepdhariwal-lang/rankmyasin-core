@@ -15,7 +15,7 @@ def _day(value: Any) -> date:
 
 
 def classify_keyword(snapshots: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    """Classify daily snapshots (oldest first) using fixed 7-day windows."""
+    """Classify daily organic + sponsored snapshots using fixed 7-day windows."""
     rows = sorted((dict(r) for r in snapshots), key=lambda r: _day(r["captured_date"]))
     if not rows:
         return {
@@ -53,12 +53,13 @@ def classify_keyword(snapshots: Iterable[dict[str, Any]]) -> dict[str, Any]:
         r.get("organic_rank") is not None and int(r["organic_rank"]) <= 10
         for r in previous
     )
-    midweek_alert = bool(
-        prior_top10 and latest.get("organic_rank") is None and latest.get("sponsored_rank") is None
-    )
+    latest_organic = latest.get("organic_rank")
+    disappeared_from_page_one = latest_organic is None or int(latest_organic) > 10
+    midweek_alert = bool(prior_top10 and disappeared_from_page_one)
+
     slipping = (delta is not None and delta >= 4) or (
-        latest.get("organic_rank") is None and latest.get("sponsored_rank") is not None
-    )
+        latest_organic is None or int(latest_organic) > 10
+    ) and latest.get("sponsored_rank") is not None
     if streak >= 3:
         status = "paying_twice"
     elif slipping:
