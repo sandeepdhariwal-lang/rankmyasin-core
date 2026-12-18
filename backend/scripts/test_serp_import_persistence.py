@@ -66,8 +66,9 @@ async def _run() -> None:
                 "page_number": 1,
                 "complete": True,
                 "results": [
-                    {"asin": asin_one, "placement": "organic", "position": 1},
-                    {"asin": asin_two, "placement": "organic", "position": 2},
+                    {"asin": asin_two, "placement": "organic", "position": 1},
+                    {"asin": asin_one, "placement": "sponsored", "position": 2},
+                    {"asin": asin_one, "placement": "organic", "position": 3},
                 ],
             }
         ],
@@ -119,8 +120,12 @@ async def _run() -> None:
         )
         assert first["duplicate"] is False, first
         assert first["snapshots_written"] == 2, first
-        assert first["ranks"][asin_one]["organic_rank"] == 1, first
-        assert first["ranks"][asin_two]["organic_rank"] == 2, first
+        assert first["ranks"][asin_one]["organic_rank"] == 2, first
+        assert first["ranks"][asin_one]["sponsored_rank"] == 1, first
+        assert first["ranks"][asin_two]["organic_rank"] == 1, first
+        assert first["ranks"][asin_two]["sponsored_rank"] is None, first
+        assert first["organic_results_written"] == 2, first
+        assert first["sponsored_results_written"] == 1, first
 
         replay = await persist_manual_serp_import(
             engine=engine, redis=redis, email=email, imported=imported
@@ -150,18 +155,24 @@ async def _run() -> None:
             """, keyword=keyword, captured_date=captured_date)
             assert len(rows) == 2, rows
             assert all(row["source_type"] == "manual_import" for row in rows), rows
-            assert all(row["sponsored_rank"] is None for row in rows), rows
+            by_asin = {row["asin"]: row for row in rows}
+            assert by_asin[asin_one]["organic_rank"] == 2, rows
+            assert by_asin[asin_one]["sponsored_rank"] == 1, rows
+            assert by_asin[asin_two]["organic_rank"] == 1, rows
+            assert by_asin[asin_two]["sponsored_rank"] is None, rows
             assert all(str(row["import_batch_id"]) == first["batch_id"] for row in rows), rows
 
             organic_results = await fetch_all(conn, """
-                SELECT asin, organic_rank
+                SELECT asin, organic_rank, sponsored_rank
                 FROM public.serp_import_result_rows
                 WHERE import_batch_id = :batch_id
-                ORDER BY organic_rank
+                ORDER BY organic_rank NULLS LAST, sponsored_rank
             """, batch_id=first["batch_id"])
-            assert [(row["asin"], row["organic_rank"]) for row in organic_results] == [
-                (asin_one, 1), (asin_two, 2)
-            ], organic_results
+            result_by_asin = {row["asin"]: row for row in organic_results}
+            assert result_by_asin[asin_one]["organic_rank"] == 2, organic_results
+            assert result_by_asin[asin_one]["sponsored_rank"] == 1, organic_results
+            assert result_by_asin[asin_two]["organic_rank"] == 1, organic_results
+            assert result_by_asin[asin_two]["sponsored_rank"] is None, organic_results
 
             tracked = await fetch_all(conn, """
                 SELECT asin, last_organic_rank, last_sponsored_rank
@@ -170,8 +181,11 @@ async def _run() -> None:
                 WHERE ta.user_id = (SELECT id FROM public.tracker_users WHERE email = :email)
                 ORDER BY asin
             """, email=email)
-            assert [row["last_organic_rank"] for row in tracked] == [1, 2], tracked
-            assert all(row["last_sponsored_rank"] is None for row in tracked), tracked
+            tracked_by_asin = {row["asin"]: row for row in tracked}
+            assert tracked_by_asin[asin_one]["last_organic_rank"] == 2, tracked
+            assert tracked_by_asin[asin_one]["last_sponsored_rank"] == 1, tracked
+            assert tracked_by_asin[asin_two]["last_organic_rank"] == 1, tracked
+            assert tracked_by_asin[asin_two]["last_sponsored_rank"] is None, tracked
 
         assert await redis.get(done_key), "Redis daily completion marker was not stored"
         assert await redis.get(lock_key) is None, "Redis import lock was not released"
@@ -179,6 +193,7 @@ async def _run() -> None:
             "status": "passed",
             "snapshots_written": first["snapshots_written"],
             "organic_results_written": first["organic_results_written"],
+            "sponsored_results_written": first["sponsored_results_written"],
             "replay_duplicate": replay["duplicate"],
             "conflicting_same_day_import_rejected": True,
             "redis_completion_marker": True,
