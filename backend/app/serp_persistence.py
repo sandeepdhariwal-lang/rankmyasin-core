@@ -172,7 +172,7 @@ async def persist_manual_serp_import(
                     ) VALUES (
                         :keyword, :marketplace, :captured_date, :captured_at, 'manual_import',
                         :source_reference, :search_location, :language_code, :device,
-                        :import_checksum, :organic_depth, :pages_checked
+                        :import_checksum, :organic_depth, CAST(:pages_checked AS smallint[])
                     )
                     RETURNING id
                 """, keyword=snapshot.keyword, marketplace=snapshot.marketplace,
