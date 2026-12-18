@@ -38,3 +38,18 @@ https://crawlbase.com/docs/scraper-api
 
 The controlled ingestion endpoint and provider-batch migration are implemented. A live, seller-authorized smoke test is still required to validate Crawlbase's actual redirect envelope and output before rank history can be considered active. Do not enable recurring collection until request cost, scope and data
 quality have been verified.
+
+
+## Optional JavaScript-token fallback
+
+Crawlbase distinguishes its Normal token from its JavaScript token. Browser rendering requires the
+JavaScript token; passing `javascript=true` with the Normal token is not a substitute.
+
+The provider endpoint supports an explicit, opt-in fallback:
+
+- `CRAWLBASE_JAVASCRIPT_TOKEN`: the account's separate JavaScript token.
+- `CRAWLBASE_JAVASCRIPT_FALLBACK=true`: enables one JavaScript-rendered retry only when the Normal-token response is classified as a challenge/redirect or blocked/empty response.
+
+Both settings are off by default. The initial Normal-token request may itself be billable when Crawlbase returns `cb_status=200` with an Amazon redirect. The JavaScript retry consumes the JavaScript-token credit rate (currently documented by Crawlbase as 2 credits per request). Do not enable the fallback until the separate token is configured and its additional credit cost is accepted.
+
+The adapter never records empty or challenge results. If the JavaScript attempt is still blocked or unusable, the collection fails and no rank snapshot is persisted.
