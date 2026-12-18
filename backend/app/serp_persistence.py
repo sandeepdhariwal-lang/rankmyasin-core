@@ -74,6 +74,8 @@ async def persist_manual_serp_import(
     Both placement ranks are persisted; a missing placement remains NULL.
     """
     snapshot = imported.snapshot
+    if imported.source_type not in {"manual_import", "authorized_provider"}:
+        raise SerpImportScopeError("unsupported SERP source type")
     targets = list(snapshot.ranks)
     if not 1 <= len(targets) <= 5:
         raise SerpImportScopeError("an import must contain between 1 and 5 target ASINs")
@@ -181,13 +183,14 @@ async def persist_manual_serp_import(
                         source_reference, search_location, language_code, device,
                         import_checksum, organic_depth, sponsored_depth, pages_checked
                     ) VALUES (
-                        :keyword, :marketplace, :captured_date, :captured_at, 'manual_import',
+                        :keyword, :marketplace, :captured_date, :captured_at, :source_type,
                         :source_reference, :search_location, :language_code, :device,
                         :import_checksum, :organic_depth, :sponsored_depth, CAST(:pages_checked AS smallint[])
                     )
                     RETURNING id
                 """, keyword=snapshot.keyword, marketplace=snapshot.marketplace,
                      captured_date=captured_date, captured_at=snapshot.captured_at,
+                     source_type=imported.source_type,
                      source_reference=imported.source_reference,
                      search_location=imported.search_location,
                      language_code=imported.language_code, device=imported.device,
@@ -219,12 +222,12 @@ async def persist_manual_serp_import(
                             captured_date, source_type, import_batch_id
                         ) VALUES (
                             :keyword, :marketplace, :asin, :organic_rank, :sponsored_rank,
-                            :captured_date, 'manual_import', :batch_id
+                            :captured_date, :source_type, :batch_id
                         )
                         RETURNING id
                     """, keyword=snapshot.keyword, marketplace=snapshot.marketplace,
                          asin=asin, organic_rank=rank.organic_rank, sponsored_rank=rank.sponsored_rank,
-                         captured_date=captured_date, batch_id=batch_id)
+                         captured_date=captured_date, source_type=imported.source_type, batch_id=batch_id)
                     if not row:
                         raise SerpImportConflict(
                             f"a rank row already exists for {asin} on {captured_date.isoformat()}"
