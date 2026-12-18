@@ -46,7 +46,8 @@ class Settings(BaseSettings):
 
     # --- tenancy / API ---
     TENANT_BRAND: str = "HippoToys"
-    API_TOKEN: SecretStr | None = None  # bearer token for mutating endpoints
+    API_TOKEN: SecretStr | None = None  # existing internal bearer token
+    CORE_GATEWAY_TOKEN: SecretStr | None = None  # dedicated server-to-server token for the Cloudflare Worker
     ENVIRONMENT: Literal["development", "production"] = "development"
     CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["https://app.rankmyasin.com"])
 
