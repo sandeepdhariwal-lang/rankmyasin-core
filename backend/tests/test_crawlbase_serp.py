@@ -21,8 +21,8 @@ def test_parse_crawlbase_amazon_serp_with_explicit_ad_labels():
         "rid": "request-123",
         "body": {
             "products": [
-                {"asin": "B0DH4KZMP5", "is_sponsored": False},
-                {"asin": "B0DH4HZN2Z", "is_sponsored": True},
+                {"asin": "B0DH4KZMP5", "sponsoredAd": False},
+                {"asin": "B0DH4HZN2Z", "sponsoredAd": True},
             ]
         },
     }, page_number=1, source_url="https://www.amazon.com/s?k=wooden")
