@@ -51,3 +51,35 @@ def test_parser_rejects_provider_or_origin_errors():
         parse_crawlbase_serp({"cb_status": 503, "body": {"products": []}},
                              page_number=1, source_url="https://www.amazon.com/s?k=wooden")
 
+
+
+def test_parser_accepts_amazon_canonical_redirect_with_valid_products():
+    parsed = parse_crawlbase_serp({
+        "cb_status": 200,
+        "original_status": 302,
+        "url": "https://www.amazon.com/s?k=wooden+teether",
+        "body": {"products": [{"asin": "B0DH4KZMP5", "sponsored": False}]},
+    }, page_number=1, source_url="https://www.amazon.com/s?k=wooden+teether")
+    assert parsed.results == [
+        {"asin": "B0DH4KZMP5", "placement": "organic", "position": 1}
+    ]
+
+
+def test_parser_rejects_amazon_challenge_redirect():
+    with pytest.raises(CrawlbaseError, match="challenge or sign-in"):
+        parse_crawlbase_serp({
+            "cb_status": 200,
+            "original_status": 302,
+            "url": "https://www.amazon.com/errors/validateCaptcha",
+            "body": {"products": []},
+        }, page_number=1, source_url="https://www.amazon.com/s?k=wooden+teether")
+
+
+def test_parser_rejects_redirect_outside_requested_marketplace():
+    with pytest.raises(CrawlbaseError, match="outside the requested marketplace"):
+        parse_crawlbase_serp({
+            "cb_status": 200,
+            "original_status": 302,
+            "url": "https://www.example.com/signin",
+            "body": {"products": [{"asin": "B0DH4KZMP5", "sponsored": False}]},
+        }, page_number=1, source_url="https://www.amazon.com/s?k=wooden+teether")
