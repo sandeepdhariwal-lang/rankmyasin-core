@@ -55,6 +55,24 @@ class CrawlbaseCollectionRequest(BaseModel):
             raise ValueError("email must be a valid email address")
         return cleaned
 
+    @field_validator("keyword")
+    @classmethod
+    def clean_keyword(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("keyword must not be empty")
+        return cleaned
+
+    @field_validator("target_asins")
+    @classmethod
+    def clean_target_asins(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip().upper() for value in values]
+        if any(len(value) != 10 or not value.isalnum() for value in cleaned):
+            raise ValueError("each target ASIN must contain exactly 10 alphanumeric characters")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("target_asins must be unique")
+        return cleaned
+
 
 @router.post("/track/provider/collect", status_code=201)
 async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, request: Request):
