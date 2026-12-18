@@ -104,7 +104,7 @@ async def list_keyword_groups(
     email: str = Query(..., min_length=3, max_length=254),
     marketplace: Market | None = Query(None),
 ):
-    """List the caller's primary keyword trackers and latest organic readings."""
+    """List the caller's primary keyword trackers and latest dual-rank readings."""
     marketplace_clause, marketplace_params = _marketplace_filter(marketplace)
     async with _engine(request).begin() as conn:
         rows = await fetch_all(conn, f"""
@@ -120,20 +120,23 @@ async def list_keyword_groups(
                 (SELECT GREATEST(COUNT(*) - 1, 0)::integer
                    FROM public.tracked_keywords member
                   WHERE member.keyword_group_id = g.id) AS competitor_count,
+                p.status AS keyword_status,
                 latest.organic_rank AS latest_rank,
+                latest.sponsored_rank AS latest_sponsored_rank,
                 CASE
                     WHEN latest.id IS NULL THEN NULL
                     WHEN latest.organic_rank IS NULL THEN 'not_found'
                     ELSE 'found'
                 END AS latest_status,
-                previous.organic_rank AS previous_rank
+                previous.organic_rank AS previous_rank,
+                previous.sponsored_rank AS previous_sponsored_rank
             FROM public.tracker_users u
             JOIN public.tracker_keyword_groups g ON g.user_id = u.id
             JOIN public.tracked_asins primary_asin ON primary_asin.id = g.primary_tracked_asin_id
             JOIN public.tracked_keywords p
               ON p.keyword_group_id = g.id AND p.track_role = 'primary'
             LEFT JOIN LATERAL (
-                SELECT s.id, s.organic_rank
+                SELECT s.id, s.organic_rank, s.sponsored_rank
                 FROM public.public_serp_snapshots s
                 WHERE lower(s.keyword) = lower(g.keyword)
                   AND s.marketplace = g.marketplace
@@ -143,7 +146,7 @@ async def list_keyword_groups(
                 LIMIT 1
             ) latest ON TRUE
             LEFT JOIN LATERAL (
-                SELECT s.organic_rank
+                SELECT s.organic_rank, s.sponsored_rank
                 FROM public.public_serp_snapshots s
                 WHERE lower(s.keyword) = lower(g.keyword)
                   AND s.marketplace = g.marketplace
