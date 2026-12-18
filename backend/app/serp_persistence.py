@@ -112,7 +112,7 @@ async def persist_manual_serp_import(
             existing_batch = await fetch_one(conn, """
                 SELECT id, import_checksum
                 FROM public.serp_import_batches
-                WHERE keyword = :keyword
+                WHERE lower(keyword) = lower(:keyword)
                   AND marketplace = :marketplace
                   AND captured_date = :captured_date
             """, keyword=snapshot.keyword, marketplace=snapshot.marketplace, captured_date=captured_date)
@@ -150,7 +150,7 @@ async def persist_manual_serp_import(
                 legacy = await fetch_one(conn, """
                     SELECT count(*)::integer AS n
                     FROM public.public_serp_snapshots
-                    WHERE keyword = :keyword
+                    WHERE lower(keyword) = lower(:keyword)
                       AND marketplace = :marketplace
                       AND captured_date = :captured_date
                 """, keyword=snapshot.keyword, marketplace=snapshot.marketplace, captured_date=captured_date)
@@ -203,7 +203,7 @@ async def persist_manual_serp_import(
                     history = await fetch_all(conn, """
                         SELECT captured_date, organic_rank, sponsored_rank
                         FROM public.public_serp_snapshots
-                        WHERE keyword = :keyword
+                        WHERE lower(keyword) = lower(:keyword)
                           AND marketplace = :marketplace
                           AND asin = :asin
                           AND source_type IN ('manual_import', 'authorized_provider')
