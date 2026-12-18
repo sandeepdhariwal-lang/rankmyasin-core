@@ -31,9 +31,12 @@ CREATE TABLE public.serp_import_batches (
     pages_checked smallint[] NOT NULL
         CHECK (cardinality(pages_checked) BETWEEN 1 AND 2),
     created_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT serp_import_batches_keyword_not_empty CHECK (btrim(keyword) <> ''),
-    CONSTRAINT serp_import_batches_unique_daily UNIQUE (keyword, marketplace, captured_date)
+    CONSTRAINT serp_import_batches_keyword_not_empty CHECK (btrim(keyword) <> '')
 );
+
+-- Keywords are case-insensitive for tracking and deduplication.
+CREATE UNIQUE INDEX serp_import_batches_unique_daily_ci
+    ON public.serp_import_batches (lower(keyword), marketplace, captured_date);
 
 ALTER TABLE public.public_serp_snapshots
     ADD COLUMN import_batch_id uuid
