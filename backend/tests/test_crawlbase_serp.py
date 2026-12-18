@@ -1,3 +1,7 @@
+import asyncio
+from urllib.parse import parse_qs, urlparse
+
+import httpx
 import pytest
 
 from app.crawlbase_serp import (
@@ -83,3 +87,38 @@ def test_parser_rejects_redirect_outside_requested_marketplace():
             "url": "https://www.example.com/signin",
             "body": {"products": [{"asin": "B0DH4KZMP5", "sponsored": False}]},
         }, page_number=1, source_url="https://www.amazon.com/s?k=wooden+teether")
+
+
+
+@pytest.mark.parametrize("javascript,expected", [(False, None), (True, "true")])
+def test_fetch_can_enable_javascript_rendering_without_exposing_token(javascript, expected):
+    seen = {}
+
+    def handler(request):
+        seen.update(parse_qs(urlparse(str(request.url)).query))
+        return httpx.Response(200, json={
+            "cb_status": 200,
+            "original_status": 200,
+            "rid": "render-test",
+            "body": {"products": [{"asin": "B0DH4KZMP5", "sponsored": False}]},
+        })
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await fetch_crawlbase_serp_page(
+                token="test-secret-token",
+                keyword="wooden baby teether",
+                marketplace="US",
+                page_number=1,
+                javascript=javascript,
+                client=client,
+            )
+
+    from app.crawlbase_serp import fetch_crawlbase_serp_page
+    page = asyncio.run(run())
+    assert page.request_id == "render-test"
+    assert seen["token"] == ["test-secret-token"]
+    if expected is None:
+        assert "javascript" not in seen
+    else:
+        assert seen["javascript"] == [expected]
