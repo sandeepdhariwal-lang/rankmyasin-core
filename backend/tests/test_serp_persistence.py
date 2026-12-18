@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date
 
 from app.serp_import import parse_manual_serp_import
 from app.serp_persistence import _rank_payload, serp_import_redis_keys
