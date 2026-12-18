@@ -53,16 +53,24 @@ bearer = HTTPBearer(auto_error=False, description="API_TOKEN from the web servic
 
 
 def require_token(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
-    if not s.API_TOKEN:
-        return  # development only; get_settings() refuses production without a token
-    expected = s.API_TOKEN.get_secret_value().strip()
+    expected_tokens = [
+        token.get_secret_value().strip()
+        for token in (s.API_TOKEN, s.CORE_GATEWAY_TOKEN)
+        if token and token.get_secret_value().strip()
+    ]
+    if not expected_tokens:
+        return  # development only; get_settings() refuses production without API_TOKEN
     given = (creds.credentials.strip() if creds else "")
-    if not given or not hmac.compare_digest(given.encode(), expected.encode()):
+    valid = any(hmac.compare_digest(given.encode(), expected.encode()) for expected in expected_tokens) if given else False
+    if not valid:
         raise HTTPException(401, "invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
 
 
 from app.rank_tracker_api import router as rank_tracker_router
 app.include_router(rank_tracker_router, dependencies=[Depends(require_token)])
+
+from app.rank_tracker_groups_api import router as rank_tracker_groups_router
+app.include_router(rank_tracker_groups_router, dependencies=[Depends(require_token)])
 
 from app.serp_import_api import router as serp_import_router
 app.include_router(serp_import_router, dependencies=[Depends(require_token)])

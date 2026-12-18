@@ -37,6 +37,7 @@ class NormalizedSerpSnapshot:
     pages_checked: tuple[int, ...]
     organic_depth: int
     ranks: dict[str, AsinRank]
+    organic_results: dict[str, int]
 
 
 def _clean_asin(value: Any, *, field: str) -> str:
@@ -170,4 +171,5 @@ def normalize_serp_pages(
         pages_checked=tuple(actual_page_numbers),
         organic_depth=organic_depth,
         ranks=ranks,
+        organic_results=organic_rank_by_asin,
     )

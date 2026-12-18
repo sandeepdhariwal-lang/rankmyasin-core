@@ -147,3 +147,17 @@ def test_snapshot_preserves_source_and_measurement_context():
     assert snapshot.source == "authorized_test_import"
     assert snapshot.captured_at == CAPTURED_AT
     assert snapshot.pages_checked == (1,)
+
+
+def test_snapshot_exposes_all_unique_organic_results_for_keyword_intelligence():
+    snapshot = normalize([
+        page(1, [
+            item(OTHER, "organic", 1),
+            item(TARGET, "sponsored", 2),
+            item(THIRD, "organic", 3),
+        ]),
+        page(2, [
+            item(OTHER, "organic", 1),
+        ]),
+    ])
+    assert snapshot.organic_results == {OTHER: 1, THIRD: 2}

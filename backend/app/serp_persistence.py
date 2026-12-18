@@ -131,6 +131,11 @@ async def persist_manual_serp_import(
                     FROM public.public_serp_snapshots
                     WHERE import_batch_id = :batch_id
                 """, batch_id=existing_batch["id"])
+                organic_count = await fetch_one(conn, """
+                    SELECT count(*)::integer AS n
+                    FROM public.serp_import_result_rows
+                    WHERE import_batch_id = :batch_id
+                """, batch_id=existing_batch["id"])
                 result = {
                     "duplicate": True,
                     "batch_id": str(existing_batch["id"]),
@@ -138,6 +143,7 @@ async def persist_manual_serp_import(
                     "marketplace": snapshot.marketplace,
                     "captured_date": captured_date.isoformat(),
                     "snapshots_written": int(existing_count["n"]),
+                    "organic_results_written": int(organic_count["n"]),
                     "ranks": _rank_payload(imported),
                 }
             else:
@@ -183,6 +189,19 @@ async def persist_manual_serp_import(
                      import_checksum=imported.import_checksum,
                      organic_depth=snapshot.organic_depth, pages_checked=list(snapshot.pages_checked))
                 batch_id = batch["id"]
+
+                organic_results_written = 0
+                for result_asin, organic_rank in snapshot.organic_results.items():
+                    await conn.execute(text("""
+                        INSERT INTO public.serp_import_result_rows (
+                            import_batch_id, asin, organic_rank
+                        ) VALUES (:batch_id, :asin, :organic_rank)
+                    """), {
+                        "batch_id": batch_id,
+                        "asin": result_asin,
+                        "organic_rank": organic_rank,
+                    })
+                    organic_results_written += 1
 
                 written = 0
                 for asin, rank in snapshot.ranks.items():
@@ -232,6 +251,7 @@ async def persist_manual_serp_import(
                     "marketplace": snapshot.marketplace,
                     "captured_date": captured_date.isoformat(),
                     "snapshots_written": written,
+                    "organic_results_written": organic_results_written,
                     "ranks": _rank_payload(imported),
                 }
 

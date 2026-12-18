@@ -80,16 +80,38 @@ async def _run() -> None:
                 VALUES (:email)
                 RETURNING id
             """), {"email": email})).scalar_one()
+            tracked_asin_ids = {}
             for asin in (asin_one, asin_two):
-                tracked_asin_id = (await conn.execute(text("""
+                tracked_asin_ids[asin] = (await conn.execute(text("""
                     INSERT INTO public.tracked_asins(user_id, asin, marketplace, label)
                     VALUES (:user_id, :asin, 'US', 'CI fixture')
                     RETURNING id
                 """), {"user_id": user_id, "asin": asin})).scalar_one()
+
+            group_id = (await conn.execute(text("""
+                INSERT INTO public.tracker_keyword_groups(
+                    user_id, keyword, marketplace, search_depth, primary_tracked_asin_id
+                )
+                VALUES (:user_id, :keyword, 'US', 2, :primary_asin_id)
+                RETURNING id
+            """), {
+                "user_id": user_id,
+                "keyword": keyword,
+                "primary_asin_id": tracked_asin_ids[asin_one],
+            })).scalar_one()
+
+            for asin, role in ((asin_one, "primary"), (asin_two, "competitor")):
                 await conn.execute(text("""
-                    INSERT INTO public.tracked_keywords(tracked_asin_id, keyword, marketplace)
-                    VALUES (:tracked_asin_id, :keyword, 'US')
-                """), {"tracked_asin_id": tracked_asin_id, "keyword": keyword})
+                    INSERT INTO public.tracked_keywords(
+                        tracked_asin_id, keyword, marketplace, keyword_group_id, track_role
+                    )
+                    VALUES (:tracked_asin_id, :keyword, 'US', :group_id, :track_role)
+                """), {
+                    "tracked_asin_id": tracked_asin_ids[asin],
+                    "keyword": keyword,
+                    "group_id": group_id,
+                    "track_role": role,
+                })
 
         imported = parse_manual_serp_import(payload)
         first = await persist_manual_serp_import(
@@ -131,6 +153,16 @@ async def _run() -> None:
             assert all(row["sponsored_rank"] is None for row in rows), rows
             assert all(str(row["import_batch_id"]) == first["batch_id"] for row in rows), rows
 
+            organic_results = await fetch_all(conn, """
+                SELECT asin, organic_rank
+                FROM public.serp_import_result_rows
+                WHERE import_batch_id = :batch_id
+                ORDER BY organic_rank
+            """, batch_id=first["batch_id"])
+            assert [(row["asin"], row["organic_rank"]) for row in organic_results] == [
+                (asin_one, 1), (asin_two, 2)
+            ], organic_results
+
             tracked = await fetch_all(conn, """
                 SELECT asin, last_organic_rank, last_sponsored_rank
                 FROM public.tracked_keywords tk
@@ -146,6 +178,7 @@ async def _run() -> None:
         print(json.dumps({
             "status": "passed",
             "snapshots_written": first["snapshots_written"],
+            "organic_results_written": first["organic_results_written"],
             "replay_duplicate": replay["duplicate"],
             "conflicting_same_day_import_rejected": True,
             "redis_completion_marker": True,
