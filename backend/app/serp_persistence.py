@@ -81,6 +81,7 @@ async def persist_manual_serp_import(
     lock_token = uuid4().hex
     try:
         acquired = await redis.set(lock_key, lock_token, nx=True, ex=_IMPORT_LOCK_TTL_SECONDS)
+        cached_done = await redis.get(done_key) if acquired else None
     except Exception as exc:  # noqa: BLE001
         raise SerpImportUnavailable("Redis is unavailable; no SERP data was written") from exc
     if not acquired:
@@ -136,6 +137,16 @@ async def persist_manual_serp_import(
                     "ranks": _rank_payload(imported),
                 }
             else:
+                if cached_done:
+                    try:
+                        cached_record = json.loads(cached_done)
+                    except (TypeError, json.JSONDecodeError):
+                        cached_record = {}
+                    if cached_record.get("checksum"):
+                        raise SerpImportConflict(
+                            "Redis has a completed-import marker but the database batch is missing; "
+                            "manual reconciliation is required"
+                        )
                 legacy = await fetch_one(conn, """
                     SELECT count(*)::integer AS n
                     FROM public.public_serp_snapshots
