@@ -66,11 +66,13 @@ def require_token(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) 
         raise HTTPException(401, "invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
 
 
-from app.rank_tracker_api import router as rank_tracker_router
-app.include_router(rank_tracker_router, dependencies=[Depends(require_token)])
-
+# Register the specific /track/groups routes before /track/{asin}; otherwise
+# the generic ASIN route captures "groups" and returns "tracked ASIN not found".
 from app.rank_tracker_groups_api import router as rank_tracker_groups_router
 app.include_router(rank_tracker_groups_router, dependencies=[Depends(require_token)])
+
+from app.rank_tracker_api import router as rank_tracker_router
+app.include_router(rank_tracker_router, dependencies=[Depends(require_token)])
 
 from app.serp_import_api import router as serp_import_router
 app.include_router(serp_import_router, dependencies=[Depends(require_token)])
