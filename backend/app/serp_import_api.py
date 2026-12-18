@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.config import get_settings
 from app.db import fetch_one
-from app.crawlbase_serp import CrawlbaseError, fetch_crawlbase_serp_page
+from app.crawlbase_serp import CrawlbaseChallengeError, CrawlbaseError, fetch_crawlbase_serp_page
 from app.serp_import import build_authorized_provider_serp_import, parse_manual_serp_import
 from app.serp_normalizer import SerpContractError
 from app.serp_persistence import (
@@ -82,6 +82,10 @@ async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, req
     token = settings.CRAWLBASE_TOKEN
     if token is None or not token.get_secret_value().strip():
         raise HTTPException(503, "Crawlbase provider is not configured")
+    javascript_token = os.getenv("CRAWLBASE_JAVASCRIPT_TOKEN", "").strip()
+    javascript_fallback_enabled = os.getenv("CRAWLBASE_JAVASCRIPT_FALLBACK", "false").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
 
     engine = getattr(request.app.state, "engine", None)
     redis = getattr(request.app.state, "redis", None)
@@ -147,13 +151,25 @@ async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, req
         try:
             # Deliberately sequential, with no automatic retries or background fan-out.
             for page_number in range(1, body.pages + 1):
-                page = await fetch_crawlbase_serp_page(
-                    token=token.get_secret_value(),
-                    keyword=body.keyword,
-                    marketplace=body.marketplace,
-                    page_number=page_number,
-                    javascript=os.getenv("CRAWLBASE_JAVASCRIPT", "false").strip().lower() in {"1", "true", "yes", "on"},
-                )
+                try:
+                    page = await fetch_crawlbase_serp_page(
+                        token=token.get_secret_value(),
+                        keyword=body.keyword,
+                        marketplace=body.marketplace,
+                        page_number=page_number,
+                    )
+                except CrawlbaseChallengeError:
+                    # A separate JavaScript token is required by Crawlbase for browser rendering.
+                    # Keep fallback disabled unless explicitly enabled to control credit usage.
+                    if not javascript_fallback_enabled or not javascript_token:
+                        raise
+                    page = await fetch_crawlbase_serp_page(
+                        token=javascript_token,
+                        keyword=body.keyword,
+                        marketplace=body.marketplace,
+                        page_number=page_number,
+                        javascript=True,
+                    )
                 acquired_pages.append({
                     "page_number": page.page_number,
                     "complete": page.complete,
