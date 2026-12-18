@@ -41,8 +41,18 @@ def test_organic_disappears_but_sponsored_remains():
     assert result["midweek_alert"] is False
 
 
+def test_organic_off_page_one_with_sponsored_presence_is_slipping():
+    rows = series(date(2026, 1, 1), [8] * 7 + [11] * 7, [None] * 13 + [4])
+    assert classify_keyword(rows)["status"] == "slipping"
+
+
 def test_midweek_alert_requires_prior_top_ten_and_total_disappearance():
     rows = series(date(2026, 1, 1), [8] * 7 + [None] * 7)
+    assert classify_keyword(rows)["midweek_alert"] is True
+
+
+def test_midweek_alert_when_rank_falls_below_page_one():
+    rows = series(date(2026, 1, 1), [8] * 7 + [11] * 7)
     assert classify_keyword(rows)["midweek_alert"] is True
 
 
