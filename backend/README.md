@@ -34,6 +34,22 @@ Evidence is checked in code, not trusted: COSMO quotes and Rufus evidence must a
 
 The backend never fetches amazon.com pages. All Amazon data comes from SP-API.
 
+## Internal Phase 1 Quiet Rank Tracker
+
+The internal beta tracker is separate from the listing-analysis pipeline. It accepts manual/import-first SERP observations; it does not fetch Amazon search pages.
+
+- POST /track/import: validates and atomically persists one keyword/day observation for tracked ASINs.
+- Organic and sponsored placements are ranked independently. Sponsored results do not consume organic rank positions, and organic results do not consume sponsored rank positions.
+- A tracked ASIN can have both ranks, a sponsored-only presence, or no presence in the checked pages. Missing ranks are stored as SQL NULL, never zero.
+- GET /track/groups, GET /track/groups/{group_id} and GET /track/groups/{group_id}/history expose current organic/sponsored ranks and history.
+- The deterministic status classifier marks paying_twice after three consecutive days where both placements are top five; slipping reflects a four-position 7-day median deterioration or an organic placement below page one while sponsored remains active. A Top-10 organic placement falling below page one sets the mid-week alert flag.
+- The importer accepts at most two complete sequential pages and requires an explicit organic or sponsored label for every result.
+- The import ledger keeps provenance (manual_import or authorized_provider) and the import checksum. Synthetic QA and legacy-unverified rows never enter user rank history.
+
+The database migration 20261218140000_phase1_dual_rank_observations.sql adds sponsored-result depth and per-ASIN sponsored rank persistence. Apply it before deploying this code version.
+
+Automated Amazon SERP collection remains disabled. Do not add Playwright/browser automation or a scheduled collector until the collection source and downstream use are demonstrably authorized. The importer remains provider-neutral so an approved source can be connected later.
+
 ## Run locally
 ```bash
 pip install -r requirements.txt
