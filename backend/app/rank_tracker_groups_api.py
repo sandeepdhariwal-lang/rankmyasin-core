@@ -262,6 +262,7 @@ async def get_keyword_group(
         """, keyword=group["keyword"], marketplace=group["marketplace"])
 
         results = []
+        sponsored_results = []
         if latest_batch:
             results = await fetch_all(conn, """
                 SELECT asin, organic_rank, sponsored_rank
