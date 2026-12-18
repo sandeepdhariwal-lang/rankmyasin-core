@@ -40,12 +40,12 @@ SELECT is(
 
 SELECT is(
     (SELECT count(*)::integer
-       FROM pg_constraint
-      WHERE conrelid = 'public.serp_import_batches'::regclass
-        AND conname = 'serp_import_batches_unique_daily'
-        AND contype = 'u'),
+       FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND tablename = 'serp_import_batches'
+        AND indexname = 'serp_import_batches_unique_daily_ci'),
     1,
-    'one import batch is enforced per keyword, marketplace and capture date'
+    'one import batch is enforced per case-insensitive keyword, marketplace and capture date'
 );
 
 SELECT * FROM finish();
