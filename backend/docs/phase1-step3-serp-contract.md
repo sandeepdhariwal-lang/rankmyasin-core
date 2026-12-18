@@ -2,7 +2,7 @@
 
 ## Status
 
-Provider-neutral organic-rank normalization plus manual-import persistence. No page acquisition, live Amazon traffic or scheduled collection is enabled. The approved MVP remains manual/import-first until an authorized, reliable source is selected and validated.
+Provider-neutral organic + sponsored rank normalization and manual-import persistence. No page acquisition, live Amazon traffic or scheduled collection is enabled. The approved MVP remains manual/import-first until an authorized, reliable source is selected and validated.
 
 ## Input contract
 
@@ -20,8 +20,9 @@ Unknown or missing placement is rejected. It is never silently inferred as organ
 ## Rank semantics
 
 - Organic rank is the one-based position among unique organic ASINs only.
-- Sponsored placements are validated and then excluded from rank calculation and output.
-- A target appearing only in sponsored placements is `not_found` for the organic-only MVP.
+- Sponsored rank is the one-based position among unique sponsored ASINs only.
+- The two rank sequences are calculated independently; an ASIN may appear in both.
+- A target appearing only in sponsored placements has null organic rank and a non-null sponsored rank.
 - Repeated organic ASINs are deduplicated; the earliest page/position occurrence wins.
 - A target absent from all complete pages checked is `not_found`, with a null rank—not rank zero.
 - Results preserve source, capture timestamp, marketplace, keyword, pages checked and observed organic depth.
@@ -36,4 +37,4 @@ Amazon's current Conditions of Use prohibit data-mining, robots or similar extra
 
 ## Next dependency
 
-The manual adapter now validates a documented result file and persists organic-only snapshots through an authenticated API. An import-batch ledger records provenance; a PostgreSQL unique index enforces one batch per case-insensitive keyword, marketplace and capture date; Redis serializes concurrent requests and caches successful batches. Live provider adapters and scheduled collection remain separate, gated implementations after source approval.
+The manual adapter validates a documented result file and persists independent organic and sponsored ranks through an authenticated API. An import-batch ledger records provenance; a PostgreSQL unique index enforces one batch per case-insensitive keyword, marketplace and capture date; Redis serializes concurrent requests and caches successful batches. Live provider adapters and scheduled collection remain separate, gated implementations after source approval.
