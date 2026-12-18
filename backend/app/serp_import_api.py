@@ -1,13 +1,16 @@
 """Authenticated endpoint for manual organic SERP imports."""
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from app.serp_import import parse_manual_serp_import
+from app.config import get_settings
+from app.crawlbase_serp import CrawlbaseError, fetch_crawlbase_serp_page
+from app.serp_import import build_authorized_provider_serp_import, parse_manual_serp_import
 from app.serp_normalizer import SerpContractError
 from app.serp_persistence import (
     SerpImportBusy,
@@ -32,6 +35,88 @@ class ManualSerpImportRequest(BaseModel):
     @classmethod
     def clean_email(cls, value: str) -> str:
         return value.strip().lower()
+
+
+class CrawlbaseCollectionRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    keyword: str = Field(min_length=1, max_length=300)
+    marketplace: Literal["US", "UK", "DE", "AU"]
+    target_asins: list[str] = Field(min_length=1, max_length=5)
+    pages: int = Field(default=1, ge=1, le=2)
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+@router.post("/track/provider/collect", status_code=201)
+async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, request: Request):
+    """Acquire at most two Crawlbase pages and persist a provenance-stamped snapshot."""
+    settings = get_settings()
+    token = settings.CRAWLBASE_TOKEN
+    if token is None or not token.get_secret_value().strip():
+        raise HTTPException(503, "Crawlbase provider is not configured")
+
+    engine = getattr(request.app.state, "engine", None)
+    redis = getattr(request.app.state, "redis", None)
+    if engine is None or redis is None:
+        raise HTTPException(503, "rank tracker storage is not ready")
+
+    acquired_pages = []
+    request_ids: list[str | None] = []
+    try:
+        # Deliberately sequential, with no automatic retries or background fan-out.
+        for page_number in range(1, body.pages + 1):
+            page = await fetch_crawlbase_serp_page(
+                token=token.get_secret_value(),
+                keyword=body.keyword,
+                marketplace=body.marketplace,
+                page_number=page_number,
+            )
+            acquired_pages.append({
+                "page_number": page.page_number,
+                "complete": page.complete,
+                "results": page.results,
+            })
+            request_ids.append(page.request_id)
+
+        imported = build_authorized_provider_serp_import(
+            keyword=body.keyword,
+            marketplace=body.marketplace,
+            target_asins=body.target_asins,
+            pages=acquired_pages,
+            captured_at=datetime.now(timezone.utc),
+            request_ids=request_ids,
+        )
+    except CrawlbaseError as exc:
+        raise HTTPException(502, f"Crawlbase acquisition failed: {exc}") from exc
+    except SerpContractError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    try:
+        result = await persist_manual_serp_import(
+            engine=engine,
+            redis=redis,
+            email=body.email,
+            imported=imported,
+        )
+    except SerpImportBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except SerpImportConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except SerpImportScopeError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except SerpImportUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    return JSONResponse(status_code=200 if result["duplicate"] else 201, content={
+        **result,
+        "source_type": "authorized_provider",
+        "provider": "crawlbase",
+        "pages_requested": body.pages,
+        "request_ids": request_ids,
+    })
 
 
 @router.post("/track/import")
