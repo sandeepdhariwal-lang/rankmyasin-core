@@ -31,6 +31,10 @@ class CrawlbaseError(RuntimeError):
     """Provider request failed or returned an unusable response."""
 
 
+class CrawlbaseChallengeError(CrawlbaseError):
+    """Normal-token response indicates a redirect, challenge, or blocked page."""
+
+
 @dataclass(frozen=True)
 class CrawlbasePage:
     page_number: int
@@ -86,6 +90,8 @@ def parse_crawlbase_serp(payload: Any, *, page_number: int, source_url: str) -> 
         original_status = envelope.get("original_status")
         final_url = envelope.get("url")
         if cb_status is not None and int(cb_status) != 200:
+            if int(cb_status) in {503, 207}:
+                raise CrawlbaseChallengeError(f"Crawlbase cb_status={cb_status}; JavaScript rendering may be required")
             raise CrawlbaseError(f"Crawlbase cb_status={cb_status}")
         if original_status is not None:
             try:
@@ -112,14 +118,14 @@ def parse_crawlbase_serp(payload: Any, *, page_number: int, source_url: str) -> 
             final_path = urlparse(final_url).path.lower()
             challenge_markers = ("captcha", "validatecaptcha", "robot", "/ap/signin", "/errors/")
             if any(marker in final_path for marker in challenge_markers):
-                raise CrawlbaseError("Amazon redirected to a challenge or sign-in page; refusing to record rank data")
+                raise CrawlbaseChallengeError("Amazon redirected to a challenge or sign-in page; JavaScript rendering may be required")
 
     body = _body_object(payload)
     products = body.get("products")
     if not isinstance(products, list):
         raise CrawlbaseError("Crawlbase amazon-serp response has no products array")
     if isinstance(envelope, Mapping) and int(envelope.get("original_status") or 200) >= 300 and not products:
-        raise CrawlbaseError("Amazon redirect returned no SERP products; refusing to record an empty snapshot")
+        raise CrawlbaseChallengeError("Amazon redirect returned no SERP products; JavaScript rendering may be required")
     results: list[dict[str, Any]] = []
     for index, product in enumerate(products, start=1):
         if not isinstance(product, Mapping):

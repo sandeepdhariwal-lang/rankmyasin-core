@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.crawlbase_serp import (
+    CrawlbaseChallengeError,
     CrawlbaseError,
     build_amazon_search_url,
     parse_crawlbase_serp,
@@ -122,3 +123,23 @@ def test_fetch_can_enable_javascript_rendering_without_exposing_token(javascript
         assert "javascript" not in seen
     else:
         assert seen["javascript"] == [expected]
+
+
+
+def test_parser_marks_amazon_redirect_without_products_as_retryable_challenge():
+    with pytest.raises(CrawlbaseChallengeError, match="JavaScript rendering may be required"):
+        parse_crawlbase_serp({
+            "cb_status": 200,
+            "original_status": 302,
+            "url": "https://www.amazon.com/s?k=wooden+teether",
+            "body": {"products": []},
+        }, page_number=1, source_url="https://www.amazon.com/s?k=wooden+teether")
+
+
+def test_parser_marks_crawlbase_block_status_as_retryable_challenge():
+    with pytest.raises(CrawlbaseChallengeError, match="cb_status=503"):
+        parse_crawlbase_serp({
+            "cb_status": 503,
+            "original_status": 200,
+            "body": {"products": []},
+        }, page_number=1, source_url="https://www.amazon.com/s?k=wooden+teether")
