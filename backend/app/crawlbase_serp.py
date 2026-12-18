@@ -72,7 +72,7 @@ def _placement(product: Mapping[str, Any]) -> str:
     raw = product.get("placement")
     if isinstance(raw, str) and raw.lower() in {"organic", "sponsored"}:
         return raw.lower()
-    for key in ("is_sponsored", "sponsored", "isSponsored"):
+    for key in ("sponsoredAd", "sponsored", "is_sponsored", "isSponsored"):
         if isinstance(product.get(key), bool):
             return "sponsored" if product[key] else "organic"
     raise CrawlbaseError("SERP product lacks an explicit organic/sponsored classification")
@@ -131,7 +131,7 @@ async def fetch_crawlbase_serp_page(
     keyword: str,
     marketplace: str,
     page_number: int,
-    timeout_seconds: float = 45.0,
+    timeout_seconds: float = 90.0,
     client: httpx.AsyncClient | None = None,
 ) -> CrawlbasePage:
     """Fetch one page using Crawlbase's documented amazon-serp scraper.
