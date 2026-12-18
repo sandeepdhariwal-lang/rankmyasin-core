@@ -22,6 +22,60 @@ class ManualSerpImport:
     language_code: str
     device: str
     import_checksum: str
+    source_type: str = "manual_import"
+
+
+def build_authorized_provider_serp_import(
+    *,
+    keyword: str,
+    marketplace: str,
+    target_asins: list[str],
+    pages: list[Mapping[str, Any]],
+    captured_at: datetime,
+    request_ids: list[str | None],
+) -> ManualSerpImport:
+    """Build a provenance-stamped import from complete authorized-provider pages."""
+    if captured_at.tzinfo is None or captured_at.utcoffset() is None:
+        raise SerpContractError("captured_at must be timezone-aware")
+    if len(pages) not in (1, 2):
+        raise SerpContractError("provider collection must contain one or two complete pages")
+    if len(request_ids) != len(pages):
+        raise SerpContractError("provider request metadata must match the collected pages")
+
+    source_reference = "crawlbase:amazon-serp:" + ",".join(
+        value for value in request_ids if isinstance(value, str) and value
+    )
+    if len(source_reference) > 500:
+        source_reference = source_reference[:500]
+
+    snapshot = normalize_serp_pages(
+        keyword=keyword,
+        marketplace=marketplace,
+        source="authorized_provider",
+        captured_at=captured_at,
+        pages=pages,
+        target_asins=target_asins,
+        max_pages=2,
+    )
+    canonical = json.dumps({
+        "source": "authorized_provider",
+        "source_reference": source_reference,
+        "captured_at": captured_at.isoformat(),
+        "keyword": snapshot.keyword,
+        "marketplace": snapshot.marketplace,
+        "target_asins": sorted(snapshot.ranks),
+        "pages": pages,
+    }, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    checksum = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return ManualSerpImport(
+        snapshot=snapshot,
+        source_reference=source_reference,
+        search_location=f"Amazon {snapshot.marketplace} marketplace",
+        language_code={"US": "en_US", "UK": "en_GB", "DE": "de_DE", "AU": "en_AU"}[snapshot.marketplace],
+        device="unknown",
+        import_checksum=checksum,
+        source_type="authorized_provider",
+    )
 
 
 def parse_manual_serp_import(payload: Mapping[str, Any]) -> ManualSerpImport:
