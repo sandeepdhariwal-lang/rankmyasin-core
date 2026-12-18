@@ -159,6 +159,7 @@ async def fetch_crawlbase_serp_page(
     keyword: str,
     marketplace: str,
     page_number: int,
+    javascript: bool = False,
     timeout_seconds: float = 90.0,
     client: httpx.AsyncClient | None = None,
 ) -> CrawlbasePage:
@@ -177,6 +178,10 @@ async def fetch_crawlbase_serp_page(
         "country": country,
         "format": "json",
     }
+    if javascript:
+        # Crawlbase documents this flag to use the account's JavaScript-rendering
+        # token. Rendering consumes additional credits; keep it opt-in by config. 
+        params["javascript"] = "true"
     owns_client = client is None
     http = client or httpx.AsyncClient(timeout=timeout_seconds)
     try:
