@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Any, Mapping
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import httpx
 
@@ -84,14 +84,42 @@ def parse_crawlbase_serp(payload: Any, *, page_number: int, source_url: str) -> 
     if isinstance(envelope, Mapping):
         cb_status = envelope.get("cb_status")
         original_status = envelope.get("original_status")
+        final_url = envelope.get("url")
         if cb_status is not None and int(cb_status) != 200:
             raise CrawlbaseError(f"Crawlbase cb_status={cb_status}")
-        if original_status is not None and int(original_status) != 200:
-            raise CrawlbaseError(f"Amazon response status={original_status}")
+        if original_status is not None:
+            try:
+                origin_code = int(original_status)
+            except (TypeError, ValueError) as exc:
+                raise CrawlbaseError("Crawlbase returned an invalid original_status") from exc
+            if origin_code != 200 and not 300 <= origin_code < 400:
+                raise CrawlbaseError(f"Amazon response status={origin_code}")
+        else:
+            origin_code = 200
+
+        # A redirect is not automatically a failed crawl: Amazon may canonicalize
+        # a search URL. Accept it only when Crawlbase reports the final URL on the
+        # same marketplace host and the scraper returns usable SERP products.
+        if origin_code >= 300:
+            if not isinstance(final_url, str) or not final_url:
+                raise CrawlbaseError("Amazon redirected the search request but Crawlbase supplied no final URL")
+            requested_host = (urlparse(source_url).hostname or "").lower()
+            final_host = (urlparse(final_url).hostname or "").lower()
+            requested_domain = requested_host.removeprefix("www.")
+            final_domain = final_host.removeprefix("www.")
+            if final_domain != requested_domain:
+                raise CrawlbaseError("Amazon search redirected outside the requested marketplace")
+            final_path = urlparse(final_url).path.lower()
+            challenge_markers = ("captcha", "validatecaptcha", "robot", "/ap/signin", "/errors/")
+            if any(marker in final_path for marker in challenge_markers):
+                raise CrawlbaseError("Amazon redirected to a challenge or sign-in page; refusing to record rank data")
+
     body = _body_object(payload)
     products = body.get("products")
     if not isinstance(products, list):
         raise CrawlbaseError("Crawlbase amazon-serp response has no products array")
+    if isinstance(envelope, Mapping) and int(envelope.get("original_status") or 200) >= 300 and not products:
+        raise CrawlbaseError("Amazon redirect returned no SERP products; refusing to record an empty snapshot")
     results: list[dict[str, Any]] = []
     for index, product in enumerate(products, start=1):
         if not isinstance(product, Mapping):
