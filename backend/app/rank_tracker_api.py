@@ -1,143 +1,175 @@
-"""Internal-only API for the Phase 1 rank tracker."""
+"""Internal beta API for RankMyASIN keyword rank tracking."""
 from __future__ import annotations
-
 import os
 from datetime import timedelta
 from typing import Literal
-
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
-
 from app.rank_tracker import classify_keyword, keyword_slug
 
 router = APIRouter(tags=["Internal Rank Tracker"])
-MARKETPLACES = ("US", "UK", "DE", "AU")
-DEFAULT_MAX_ASINS = 5
-
+Market = Literal["US", "UK", "DE", "AU"]
 
 class TrackStartBody(BaseModel):
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     asin: str = Field(pattern=r"^[A-Za-z0-9]{10}$")
-    marketplace: Literal["US", "UK", "DE", "AU"] = "US"
+    marketplace: Market = "US"
     label: str | None = Field(default=None, max_length=120)
     keywords: list[str] = Field(default_factory=list, max_length=10)
-
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, value: str) -> str:
-        return value.strip().lower()
-
+    def clean_email(cls, v: str) -> str: return v.strip().lower()
     @field_validator("keywords")
     @classmethod
     def clean_keywords(cls, values: list[str]) -> list[str]:
-        cleaned = [v.strip() for v in values if v and v.strip()]
-        if len(cleaned) != len({v.casefold() for v in cleaned}):
-            raise ValueError("keywords must be unique (case-insensitive)")
-        if any(len(v) > 250 for v in cleaned):
-            raise ValueEError("keyword exceeds 250 characters")
-        return cleaned
-
+        out = [v.strip() for v in values if v and v.strip()]
+        if len(out) != len({v.casefold() for v in out}): raise ValueError("keywords must be unique")
+        if any(len(v) > 250 for v in out): raise ValueError("keyword exceeds 250 characters")
+        return out
 
 class AddKeywordsBody(BaseModel):
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[_×J×–××JÉŠBˆX\šÙ]XÙNˆ]\˜[È•TÈ‹•RÈ‹‘H‹UH—HH•TÈ‚ˆÙ^]ÛÜ™Îˆ\ÝÜÝ—HHšY[
-Z[—Û[™ÝLKX^Û[™ÝLL
-B‚ˆšY[Ý˜[Y]ÜŠ™[XZ[ŠBˆÛ\ÜÛY]ÙˆYˆ›Ü›X[^™WÙ[XZ[
-ÛË˜[YNˆÝŠHOˆÝŽ‚ˆ™]\›ˆ˜[YKœÝš\
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    marketplace: Market = "US"
+    keywords: list[str] = Field(min_length=1, max_length=10)
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, v: str) -> str: return v.strip().lower()
+    @field_validator("keywords")
+    @classmethod
+    def clean_keywords(cls, values: list[str]) -> list[str]:
+        out = [v.strip() for v in values if v and v.strip()]
+        if len(out) != len({v.casefold() for v in out}): raise ValueError("keywords must be unique")
+        if any(len(v) > 250 for v in out): raise ValueError("keyword exceeds 250 characters")
+        return out
 
-K›ÝÙ\Š
-B‚ˆšY[Ý˜[Y]ÜŠšÙ^]ÛÜ™ÈŠBˆÛ\ÜÛY]ÙˆYˆÛX[—ÚÙ^]ÛÜ™ÊÛË˜[Y\Îˆ\ÝÜÝ—JHOˆ\ÝÜÝ—N‚ˆÛX[™YHÝ‹œÝš\
+class DeleteUserBody(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, v: str) -> str: return v.strip().lower()
 
-H›Üˆˆ[ˆ˜[Y\ÈYˆˆ[™‹œÝš\
+def _engine(request: Request):
+    engine = getattr(request.app.state, "engine", None)
+    if engine is None: raise HTTPException(503, "database is not ready")
+    return engine
 
-WBˆYˆ[ŠÛX[™Y
-HOH[ŠÝ‹˜Ø\ÙY›Û
+def _max_asins() -> int:
+    try: n = int(os.getenv("INTERNAL_BETA_MAX_ASINS", "5"))
+    except ValueError as exc: raise HTTPException(500, "INTERNAL_BETA_MAX_ASINS must be an integer") from exc
+    if not 1 <= n <= 5: raise HTTPException(500, "INTERNAL_BETA_MAX_ASINS must be between 1 and 5")
+    return n
 
-H›Üˆˆ[ˆÛX[™YJN‚ˆ˜Z\ÙH˜[YQ\œ›ÜŠšÙ^]ÛÜ™È]\Ý™H[š\]YH
-Ø\ÙKZ[œÙ[œÚ]]™JHŠBˆYˆ[žJ[ŠŠHˆL›Üˆˆ[ˆÛX[™Y
-N‚ˆ˜Z\ÙH˜[YQ\œ›ÜŠšÙ^]ÛÜ™^ÙYYÈLÚ\˜XÝ\œÈŠBˆ™]\›ˆÛX[™Y‚‚˜Û\ÜÈ[]U\Ù\›ÙJ˜\ÙS[Ù[
-N‚ˆ[XZ[ˆÝˆHšY[
-Z[—Û[™ÝLËX^Û[™ÝLM]\›\ˆ—–××JÐ××J×–××JÉŠBˆšY[Ý˜[Y]ÜŠšÙ^]ÛÜ™ÈŠBˆÛ\ÜÛY]ÙˆYˆ›Ü›X[^™WÙ[XZ[
-ÛË˜[YNˆÝŠHOˆÝŽ‚ˆ™]\›ˆ˜[YKœÝš\
+async def _parent(conn, email: str, asin: str, marketplace: str):
+    row = (await conn.execute(text("""
+        SELECT u.id user_id, a.id tracked_asin_id, a.asin, a.marketplace, a.label
+        FROM public.tracker_users u JOIN public.tracked_asins a ON a.user_id=u.id
+        WHERE u.email=:email AND a.asin=:asin AND a.marketplace=:market
+    """), {"email": email.lower(), "asin": asin.upper(), "market": marketplace})).mappings().first()
+    if not row: raise HTTPException(404, "tracked ASIN not found")
+    return dict(row)
 
-K›ÝÙ\Š
-B‚‚™YˆÙ[™Ú[™J™\]Y\Ýˆ™\]Y\Ý
-N‚ˆ[™Ú[™HHÙ]]Š™\]Y\Ý˜\œÝ]K™[™Ú[™H‹›Û™JBˆYˆ[™Ú[™H\È›Û™N‚ˆ˜Z\ÙH^Ù\[ÛŠLË™]X˜\ÙH\È›Ý™XYHŠBˆ™]\›ˆ[™Ú[™B‚‚™YˆÛX^Ø\Ú[œÊ
-HOˆ[‚ˆ˜]ÈHÜË™Ù][Š’S•T“SÐ‘UWÓPVÐTÒS”È‹ÝŠQUSÓPVÐTÒS”ÊJBˆžN‚ˆ˜[YHH[
-˜]ÊBˆ^Ù\˜[YQ\œ›Üˆ\È^Î‚ˆ˜Z\ÙH^Ù\[ÛŠL’S•T“SÐ‘UWÓPVÐTÒS”È]\Ý™H[ˆ[YÙ\ˆŠHœ›ÛH^ÂˆYˆ›ÝHH˜[YHHN‚ˆ˜Z\ÙH^Ù\[ÛŠL’S•T“SÐ‘UWÓPVÐTÒS”È]\Ý™H™]ÙY[ˆH[™HŠBˆ™]\›ˆ˜[YB‚‚˜^\Þ[˜ÈYˆÝ\Ù\—Ø[™Ø\Ú[ŠÛÛ›‹[XZ[ˆÝ‹\Ú[ŽˆÝ‹X\šÙ]XÙNˆÝŠN‚ˆ›ÝÈH
-]ØZ]ÛÛ›‹™^XÝ]J^
-ˆˆ‚ˆÑSPÕKšYTÈ\Ù\—ÚYKšYTÈ˜XÚÙYØ\Ú[—ÚYK˜\Ú[‹K›X\šÙ]XÙKK›X™[ˆ”“ÓHX›XË˜XÚÙ\—Ý\Ù\œÈBˆ“ÒSˆX›XË˜XÚÙYØ\Ú[œÈHÓˆK\Ù\—ÚY]KšYˆÒT‘HK™[XZ[N™[XZ[S‘K˜\Ú[N˜\Ú[ˆS‘K›X\šÙ]XÙON›X\šÙ]XÙBˆˆˆŠKÈ™[XZ[Žˆ[XZ[›ÝÙ\Š
-K˜\Ú[ˆŽˆ\Ú[‹\\Š
-K›X\šÙ]XÙHŽˆX\šÙ]XÙ_JJK›X\[™ÜÊ
-K™š\œÝ
+@router.post("/track/start", status_code=201)
+async def start_tracking(body: TrackStartBody, request: Request):
+    added = 0
+    async with _engine(request).begin() as conn:
+        user = (await conn.execute(text("""
+            INSERT INTO public.tracker_users(email) VALUES (:email)
+            ON CONFLICT(email) DO UPDATE SET email=EXCLUDED.email RETURNING id
+        """), {"email": body.email})).mappings().one()
+        await conn.execute(text("SELECT id FROM public.tracker_users WHERE id=:id FOR UPDATE"), {"id": user["id"]})
+        existing = (await conn.execute(text("""
+            SELECT id FROM public.tracked_asins WHERE user_id=:u AND asin=:asin AND marketplace=:market
+        """), {"u": user["id"], "asin": body.asin.upper(), "market": body.marketplace})).mappings().first()
+        if existing:
+            aid = existing["id"]
+            if body.label is not None:
+                await conn.execute(text("UPDATE public.tracked_asins SET label=:label WHERE id=:id"),
+                                   {"label": body.label, "id": aid})
+        else:
+            count = (await conn.execute(text("SELECT count(*) FROM public.tracked_asins WHERE user_id=:u"),
+                                        {"u": user["id"]})).scalar_one()
+            if count >= _max_asins(): raise HTTPException(409, f"internal beta limit is {_max_asins()} ASINs per user")
+            aid = (await conn.execute(text("""
+                INSERT INTO public.tracked_asins(user_id, asin, marketplace, label)
+                VALUES (:u, :asin, :market, :label) RETURNING id
+            """), {"u": user["id"], "asin": body.asin.upper(), "market": body.marketplace,
+                  "label": body.label})).scalar_one()
+        if body.keywords:
+            known = (await conn.execute(text("SELECT lower(keyword) FROM public.tracked_keywords WHERE tracked_asin_id=:a"),
+                                        {"a": aid})).scalars().all()
+            additions = [k for k in body.keywords if k.casefold() not in set(known)]
+            if len(known) + len(additions) > 10: raise HTTPException(409, "maximum of 10 keywords allowed per ASIN")
+            for kw in additions:
+                await conn.execute(text("""
+                    INSERT INTO public.tracked_keywords(tracked_asin_id, keyword, marketplace)
+                    VALUES (:a, :kw, :market)
+                """), {"a": aid, "kw": kw, "market": body.marketplace})
+                added += 1
+    return {"user_id": str(user["id"]), "asin": body.asin.upper(), "marketplace": body.marketplace,
+            "tracked_asin_id": str(aid), "keywords_added": added}
 
-BˆYˆ›Ý›ÝÎ‚ˆ˜Z\ÙH^Ù\[ÛŠ˜XÚÙYTÒSˆ›Ý›Ý[™ŠBˆ™]\›ˆXÝ
-›ÝÊB‚‚›Ý]\‹œÜÝ
-‹Ý˜XÚËÜÝ\‹Ý]\×ØÛÙOLŒJB˜\Þ[˜ÈYˆÝ\Ý˜XÚÚ[™Ê›ÙNˆ˜XÚÔÝ\›ÙK™\]Y\Ýˆ™\]Y\Ý
-N‚ˆ[™Ú[™HHÙ[™Ú[™J™\]Y\Ý
-BˆÙ^]ÛÜ™×ØYYHˆ\Þ[˜ÈÚ][™Ú[™K˜™YÚ[Š
-H\ÈÛÛ›Ž‚ˆ\Ù\ˆH
-]ØZ]ÛÛ›‹™^XÝ]J^
-ˆˆ‚ˆS”ÑT•S•ÈX›XË˜XÚÙ\—Ý\Ù\œÊ[XZ[
-HSQTÈ
-™[XZ[
-BˆÓˆÓÓ‘“PÕ
-[XZ[
-HÈTUHÑU[XZ[QVÓQK™[XZ[ˆ‘UT“’SÈYˆˆˆŠKÈ™[XZ[ŽˆÝŠ›ÙK™[XZ[
-K›ÝÙ\Š
-_JJK›X\[™ÜÊ
-K›Û™J
-Bˆ]ØZ]ÛÛ›‹™^XÝ]J^
-”ÑSPÕY”“ÓHX›XË˜XÚÙ\—Ý\Ù\œÈÒT‘HYNH“ÔˆTUHŠKÈHŽˆ\Ù\–ÈšY—_JBˆ^\Ý[™ÈH
-]ØZ]ÛÛ›‹™^XÝ]J^
-ˆˆ‚ˆÑSPÕY”“ÓHX›XË˜XÚÙYØ\Ú[œÂˆÒT‘H\Ù\—ÚYN\Ù\—ÚYS‘\Ú[N˜\Ú[ˆS‘X\šÙ]XÙON›X\šÙ]XÙBˆˆˆŠKÈ\Ù\—ÚYŽˆ\Ù\–ÈšY—K˜\Ú[ˆŽˆ›ÙK˜\Ú[‹\\Š
-K›X\šÙ]XÙHŽˆ›ÙK›X\šÙ]XÙ_JJK›X\[™ÜÊ
-K™š\œÝ
+@router.get("/track/{asin}")
+async def track_overview(asin: str, request: Request, email: str = Query(..., min_length=3, max_length=254),
+                         marketplace: Market = Query("US")):
+    async with _engine(request).begin() as conn:
+        p = await _parent(conn, email, asin, marketplace)
+        rows = (await conn.execute(text("""
+            SELECT id, keyword, status, last_organic_rank, last_sponsored_rank, updated_at
+            FROM public.tracked_keywords WHERE tracked_asin_id=:a ORDER BY keyword
+        """), {"a": p["tracked_asin_id"]})).mappings().all()
+    return {"asin": p["asin"], "marketplace": marketplace, "label": p["label"],
+            "keywords": [dict(r) for r in rows], "keyword_count": len(rows)}
 
-BˆYˆ^\Ý[™Î‚ˆ\Ú[—ÚYH^\Ý[™ÖÈšY—BˆYˆ›ÙK›X™[\È›Ý›Û™N‚ˆ]ØZ]ÛÛ›‹™^XÝ]J^
-•TUHX›XË˜XÚÙYØ\Ú[œÈÑUX™[N›X™[ÒT‘HYNšYŠKˆÈ›X™[Žˆ›ÙK›X™[šYŽˆ\Ú[—ÚYJBˆ[ÙN‚ˆÛÝ[H
-]ØZ]ÛÛ›‹™^XÝ]J^
-”ÑSPÕÛÝ[
+@router.get("/track/{asin}/kw/{slug}")
+async def keyword_history(asin: str, slug: str, request: Request, email: str = Query(..., min_length=3, max_length=254),
+                          marketplace: Market = Query("US"), range: Literal["7d", "14d", "30d", "all"] = Query("14d")):
+    async with _engine(request).begin() as conn:
+        p = await _parent(conn, email, asin, marketplace)
+        kws = (await conn.execute(text("SELECT id, keyword FROM public.tracked_keywords WHERE tracked_asin_id=:a"),
+                                  {"a": p["tracked_asin_id"]})).mappings().all()
+        matches = [dict(k) for k in kws if keyword_slug(k["keyword"]) == slug]
+        if not matches: raise HTTPException(404, "keyword not found")
+        if len(matches) > 1: raise HTTPException(409, "keyword slug collision; use a unique keyword")
+        kw = matches[0]
+        rows = (await conn.execute(text("""
+            SELECT captured_date, organic_rank, sponsored_rank FROM public.public_serp_snapshots
+            WHERE keyword=:kw AND marketplace=:market AND asin=:asin ORDER BY captured_date
+        """), {"kw": kw["keyword"], "market": marketplace, "asin": asin.upper()})).mappings().all()
+        classification = classify_keyword(rows)
+        if rows:
+            latest = rows[-1]
+            await conn.execute(text("""
+                UPDATE public.tracked_keywords SET status=:status, last_organic_rank=:organic,
+                    last_sponsored_rank=:sponsored WHERE id=:id
+            """), {"status": classification["status"], "organic": latest["organic_rank"],
+                  "sponsored": latest["sponsored_rank"], "id": kw["id"]})
+        n = {"7d": 7, "14d": 14, "30d": 30}.get(range)
+        selected = rows if n is None else [r for r in rows if r["captured_date"] >= rows[-1]["captured_date"] - timedelta(days=n-1)] if rows else []
+    return {"asin": asin.upper(), "marketplace": marketplace, "keyword": kw["keyword"],
+            "current_status": classification["status"], "classification_preview": classification,
+            "range": range, "snapshots": [dict(r) for r in selected]}
 
-ŠH”“ÓHX›XË˜XÚÙYØ\Ú[œÈÒT‘H\Ù\—ÚYNHŠKÈHŽˆ\Ù\–ÈšY—_JJKœØØ[\—ÛÛ™J
-BˆYˆÛÝ[HÛX^Ø\Ú[œÊ
-N‚ˆ˜Z\ÙH^Ù\[ÛŠKˆš[\›˜[™]H[Z]\È×ÛX^Ø\Ú[œÊ
-_HTÒSœÈ\ˆ\Ù\ˆŠBˆ\Ú[—ÚYH
-]ØZ]ÛÛ›‹™^XÝ]J^
-ˆˆ‚ˆS”ÑT•S•ÈX›XË˜XÚÙYØ\Ú[œÊ\Ù\—ÚY\Ú[‹X\šÙ]XÙKX™[
-BˆSQTÈ
-\Ù\—ÚY˜\Ú[‹›X\šÙ]XÙK›X™[
-H‘UT“’S‘ÈYˆˆˆŠKÈ\Ù\—ÚYŽˆ\Ù\–ÈšY—K˜\Ú[ˆŽˆ›ÙK˜\Ú[‹\\Š
-Kˆ›X\šÙ]XÙHŽˆ›ÙK›X\šÙ]XÙK›X™[Žˆ›ÙK›X™[JJKœØØ[\—ÛÛ™J
-BˆYˆ›ÙKšÙ^]ÛÜ™Î‚ˆÝ\œ™[H
-]ØZ]ÛÛ›‹™^XÝ]J^
-”ÑSPÕÛÝ[
+@router.post("/track/{asin}/keywords", status_code=201)
+async def add_keywords(asin: str, body: AddKeywordsBody, request: Request):
+    async with _engine(request).begin() as conn:
+        p = await _parent(conn, body.email, asin, body.marketplace)
+        known = (await conn.execute(text("SELECT lower(keyword) FROM public.tracked_keywords WHERE tracked_asin_id=:a"),
+                                    {"a": p["tracked_asin_id"]})).scalars().all()
+        additions = [k for k in body.keywords if k.casefold() not in set(known)]
+        if len(known) + len(additions) > 10: raise HTTPException(409, "maximum of 10 keywords allowed per ASIN")
+        for kw in additions:
+            await conn.execute(text("""
+                INSERT INTO public.tracked_keywords(tracked_asin_id, keyword, marketplace)
+                VALUES (:a, :kw, :market)
+            """), {"a": p["tracked_asin_id"], "kw": kw, "market": body.marketplace})
+    return {"asin": asin.upper(), "keywords_added": len(additions), "keyword_count": len(known)+len(additions)}
 
-ŠH”“ÓHX›XË˜XÚÙYÚÙ^]ÛÜ™ÈÒT‘H˜XÚÙYØ\Ú[—ÚYN˜HŠKˆÈ˜HŽˆ\Ú[—ÚYJJKœØØ[\—ÛÛ™J
-BˆÛ›ÝÛˆH
-]ØZ]ÛÛ›‹™^XÝ]J^
-”ÑSPÕÝÙ\ŠÙ^]ÛÜ™
-H”“ÓHX›XË˜XÚÙYÚÙ^]ÛÜ™ÈÒT‘H˜XÚÙYØ\Ú[—ÚYN˜HŠKˆÈ˜HŽˆ\Ú[—ÚYJJKœØØ[\œÊ
-K˜[
-
-BˆY][ÛœÈHÚÈ›ÜˆÈ[ˆ›ÙKšÙ^]ÛÜ™ÈYˆË˜Ø\ÙY›Û
-
-H›Ý[ˆÙ]
-Û›ÝÛŠWBˆYˆÝ\œ™[
-È[ŠY][ÛœÊHˆL‚ˆ˜Z\ÙH^Ù\[ÛŠK›X^[][HÙˆLÙ^]ÛÜ™È[ÝÙY\ˆTÒSˆŠBˆ›ÜˆÙ^]ÛÜ™[ˆY][ÛœÎ‚ˆ]ØZ]ÛÛ›‹™^XÝ]J^
-ˆˆ‚ˆS”ÑT•S•ÈX›XË˜XÚÙYÚÙ^]ÛÜ™Ê˜XÚÙYØ\Ú[—ÚYÙ^]ÛÜ™X\šÙ]XÙJBˆSQTÈ
-˜KšÙ^]ÛÜ™›X\šÙ]XÙJBˆˆˆŠKÈ˜HŽˆ\Ú[šYšÙ^]ÛÜ™ŽˆÙ^]ÛÜ™›X\šÙ]XÙHŽˆ›ÙK›X\šÙ]XÙ_JBˆÙ^]ÛÜ™×ØYY
-ÏHBˆ™]\›ˆÈ\Ù\—ÚYŽˆÝŠ\Ù\–ÈšY—JK˜\Ú[ˆŽˆ›ÙK˜\Ú[‹\\Š
-K›X\šÙ]XÙHŽˆ›ÙK›X\šÙ]XÙKˆ˜XÚÙYØ\Ú[šYŽˆÝŠ\Ú[—ÚY
-KšÙ^]ÛÜ™×ØYYŽˆÙ^]ÛÜ™×ØYYB‚‚›Ý]\‹™Ù]
-‹Ý˜XÚËÞØ\Ú[ŸHŠB˜\Þ[˜ÈYˆ˜XÚ×ÛÝ™\šY]Ê\Ú[ŽˆÝ‹™\]Y\Ýˆ™\]Y\Ý[XZ[ˆÝˆH]Y\žJ‹‹‹Z[—Û[™ÝLËX^Û[™ÝLM]\›\ˆ—–××JÐ××J×–××JÉŠKˆX\šÙ]XÙNˆ]\˜[È•TÈ‹•RÈ‹‘H‹UH—HH]Y\žJ•TÈŠJN‚ˆ[™Ú[™HHÙ[™Ú[™J™\]Y\Ý
-Bˆ\Þ[˜ÈÚ][™Ú[™K˜™YÚ[Š
-H\ÈÛÛ›Ž‚ˆ\™[H]ØZ]Ý\Ù\—Ø[™Ø\Ú[ŠÛÛ›‹ÝŠ[XZ[
-K\Ú[‹X\šÙ]XÙJBˆ›ÝÜÈH
-]ØZ]ÛÛ›‹™^XÝ]J^
-ˆˆ‚ˆÑSPÕYÙ^]ÛÜ™Ý]\Ë\ÝÛÜ™Ø[šX×Ü˜[šË\ÝÜÜÛœÛÜ™YÜ˜[šË\]YØ]ˆ”“ÓHX›XË˜XÚÙYÚÙ^]ÛÜ™ÈÒT‘H˜XÚÙYØ\Ú[—ÚYN˜HÔ‘Tˆ–HÙ^]ÛÜ™ˆˆˆŠKÈ˜HŽˆ\™[È˜XÚÙYØ\Ú[šY—_JJK›X\[™ÜÊ
-K˜[
-
-Bˆ™]\›ˆÈ˜\Ú[ˆŽˆ\™[ÈœÚ[ˆ—K›X\šÙ]XÙHŽˆX\šÙ]XÙK›X™[Žˆ\™[È›X™[—KˆšÙ^]ÛÜ™ÈŽˆÙXÝ
-ŠH›Üˆˆ[ˆ›ÝÜ×KšÙ^]ÛÜ™ØÛÝ[Žˆ[Š›ÝÜÊ_B‚‚›Ý]\‹™Ù]
-‹Ý˜XÚËÞØ\Ú[ŸKÚÝËÞÜÛYßHŠB˜\Þ[˜ÈYˆÙ^]ÛÜ™Ú\ÝÜžJ\Ú[ŽˆÝ‹ÛYÎˆÝ‹™\]Y\Ýˆ™\]Y\Ý[XZ[ˆÝˆH]Y\žJ‹‹‹Z[—Û[™ÝLËX^Û[™ÝLM]\›\—–××JÐ×äÇ5ÒµÂåµäÇ5Ò²B"’À¢Ö&¶WGÆ6S¢Æ—FW&Å²%U2"Â%T²"Â$DR"Â$R%ÒÒVW'’‚%U2"’À¢&ævS¢Æ—FW&Å²#vB"Â#FB"Â#3B"Â&ÆÂ%ÒÒVW'’‚#FB"’“ ¢Væv–æRÒöVæv–æR‡&WVW7B¢7–æ2v—F‚Væv–æRæ&Vv–â‚’26öæã ¢&VçBÒv—B÷W6W%öæEö6–â†6öæâÂ7G"†VÖ–Â’Â6–âÂÖ&¶WGÆ6R¢6æF–FFW2Ò†v—B6öæâæW†V7WFR‡FW‡B‚"" ¢4TÄT5B–BÂ¶W—v÷&BÂ7FGW2ÂÆ7Eö÷&væ–5÷&æ²ÂÆ7E÷7öç6÷&VE÷&æ²ÂWFFVEö@¢e$ôÒV&Æ–2çG&6¶VEö¶W—v÷&G2t„U$RG&6¶VEö6–æ–CÓ¦¢"""’Â²&#¢&VçE²'G&6¶VEö6–åö–B%×Ò’’æÖ–æw2‚’æÆÂ‚¢ÖF6†W2Ò¶F–7B‡"’f÷""–â6æF–FFW2–b¶W—v÷&E÷6ÇVr‡%²&¶W—v÷&B%Ò’ÓÒ6ÇVuÐ¢–bæ÷BÖF6†W3 ¢&—6R…EEW†6WF–öâƒCBÂ&¶W—v÷&Bæ÷Bf÷VæB"¢–bÆVâ†ÖF6†W2’â ¢&—6R…EEW†6WF–öâƒC’Â&¶W—v÷&B6ÇVr6öÆÆ—6–öã²W6RVæ—VR¶W—v÷&B"¢¶W—v÷&BÒÖF6†W5³Ð¢†—7F÷'•öÆÂÒ†v—B6öæâæW†V7WFR‡FW‡B‚"" ¢4TÄT5B6GW&VEöFFRÂ÷&væ–5÷&æ²Â7öç6÷&VE÷&æ°¢e$ôÒV&Æ–2çV&Æ–5÷6W'÷6æ6†÷G0¢t„U$R¶W—v÷&CÓ¦¶W—v÷&BäBÖ&¶WGÆ6SÓ¦Ö&¶WGÆ6RäB6–ãÓ¦6–à¢õ$DU"%’6GW&VEöFFP¢"""’Â²&¶W—v÷&B#¢¶W—v÷&E²&¶W—v÷&B%ÒÂ&Ö&¶WGÆ6R#¢Ö&¶WGÆ6RÂ&6–â#¢6–âçWW"‚—Ò’’æÖ–æw2‚’æÆÂ‚¢&W7VÇBÒ6Æ76–g•ö¶W—v÷&B††—7F÷'•öÆÂ¢–b†—7F÷'•öÆÃ ¢ÆFW7BÒ†—7F÷'•öÆÅ²ÓÐ¢v—B6öæâæW†V7WFR‡FW‡B‚"" ¢UDDRV&Æ–2çG&6¶VEö¶W—v÷&G0¢4UB7FGW3Ó§7FGW2ÂÆ7Eö÷&væ–5÷&æ³Ó¦÷&væ–2ÂÆ7E÷7öç6÷&VE÷&æ³Ó§7öç6÷&V@¢t„U$R–CÓ¦–@¢"""’Â²'7FGW2#¢&W7VÇE²'7FGW2%ÒÂ&÷&væ–2#¢ÆFW7E²&÷&væ–5÷&æ²%ÒÀ¢'7öç6÷&VB#¢ÆFW7E²'7öç6÷&VE÷&æ²%ÒÂ&–B#¢¶W—v÷&E²&–B%×Ò¢F—2Ò²#vB#¢rÂ#FB#¢BÂ#3B#¢3ÒævWB‡&ævR¢†—7F÷'’Ò†—7F÷'•öÆÂ–bF—2—2æöæRVÇ6R°¢"f÷""–â†—7F÷'•öÆÂ–b%²&6GW&VEöFFR%ÒãÒ††—7F÷'•öÆÅ²ÓÕ²&6GW&VEöFFR%ÒÒF–ÖVFVÇF†F—3ÖF—2Ò’¢Ò–b†—7F÷'•öÆÂVÇ6RµÐ¢&WGW&â²&6–â#¢6–âçWW"‚’Â&Ö&¶WGÆ6R#¢Ö&¶WGÆ6RÂ&¶W—v÷&B#¢¶W—v÷&E²&¶W—v÷&B%ÒÀ¢&7W'&VçE÷7FGW2#¢&W7VÇE²'7FGW2%ÒÂ&6Æ76–f–6F–öå÷&Wf–Wr#¢&W7VÇBÀ¢'&ævR#¢&ævRÂ'6æ6†÷G2#¢¶F–7B‡"’f÷""–â†—7F÷'•×Ð  ¤&÷WFW"ç÷7B‚"÷G&6²÷¶6–çÒö¶W—v÷&G2"Â7FGW5ö6öFSÓ#¦7–æ2FVbFEö¶W—v÷&G2†6–ã¢7G"Â&öG“¢FD¶W—v÷&G4&öG’Â&WVW7C¢&WVW7B“ ¢Væv–æRÒöVæv–æR‡&WVW7B¢7–æ2v—F‚Væv–æRæ&Vv–â‚’26öæã ¢&VçBÒv—B÷W6W%öæEö6–â†6öæâÂ7G"†&öG’æVÖ–Â’Â6–âÂ&öG’æÖ&¶WGÆ6R¢¶æ÷vâÒ†v—B6öæâæW†V7WFR‡FW‡B‚%4TÄT5BÆ÷vW"†¶W—v÷&B’e$ôÒV&Æ–2çG&6¶VEö¶W—v÷&G2t„U$RG&6¶VEö6–æ–CÓ¦"’À¢²&#¢&VçE²'G&6¶VEö6–åö–B%×Ò’’ç66Æ'2‚’æÆÂ‚¢FF—F–öç2Ò¶²f÷"²–â&öG’æ¶W—v÷&G2–b²æ66VföÆB‚’æ÷B–â6WB†¶æ÷vâ•Ð¢–bÆVâ†¶æ÷vâ’²ÆVâ†FF—F–öç2’â ¢&—6R…EEW†6WF–öâƒC’Â&Ö†–×VÒöb¶W—v÷&G2ÆÆ÷vVBW"4”â"¢f÷"¶W—v÷&B–âFF—F–öç3 ¢v—B6öæâæW†V7WFR‡FW‡B‚"" ¢”å4U%B”åDòV&Æ–2çG&6¶VEö¶W—v÷&G2‡G&6¶VEö6–åö–BÂ¶W—v÷&BÂÖ&¶WGÆ6R¢dÅTU2ƒ¦Â¦¶W—v÷&BÂ¦Ö&¶WGÆ6R¢"""’Â²&#¢&VçE²'G&6¶VEö6–åö–B%ÒÂ&¶W—v÷&B#¢¶W—v÷&BÂ&Ö&¶WGÆ6R#¢&öG’æÖ&¶WGÆ6WÒ¢&WGW&â²&6–â#¢6–âçWW"‚’Â&¶W—v÷&G5öFFVB#¢ÆVâ†FF—F–öç2’Â&¶W—v÷&Eö6÷VçB#¢ÆVâ†¶æ÷vâ’²ÆVâ†FF—F–öç2—Ð  ¤&÷WFW"æFVÆWFR‚"÷G&6²÷W6W""¦7–æ2FVbFVÆWFU÷G&6¶W%÷W6W"†&öG“¢FVÆWFUW6W$&öG’Â&WVW7C¢&WVW7B“ ¢Væv–æRÒöVæv–æR‡&WVW7B¢7–æ2v—F‚Væv–æRæ&Vv–â‚’26öæã ¢&W7VÇBÒv—B6öæâæW†V7WFR‡FW‡B‚$DTÄUDRe$ôÒV&Æ–2çG&6¶W%÷W6W'2t„U$RVÖ–ÃÓ¦VÖ–Â$UEU$ä”är–B"’À¢²&VÖ–Â#¢7G"†&öG’æVÖ–Â’æÆ÷vW"‚—Ò¢FVÆWFVBÒ&W7VÇBç66Æ%ööæUö÷%öæöæR‚¢–bFVÆWFVB—2æöæS ¢&—6R…EEW†6WF–öâƒCBÂ'G&6¶W"W6W"æ÷Bf÷VæB"¢&WGW&â²&FVÆWFVB#¢G'VRÂ'W6W%ö–B#¢7G"†FVÆWFVB’À¢&æ÷FR#¢%W6W"4”ç2æB¶W—v÷&G2vW&R666FRÖFVÆWFVC²6†&VBV&Æ–24U%6æ6†÷G2vW&R&WF–æVBâ'Ð
+@router.delete("/track/user")
+async def delete_tracker_user(body: DeleteUserBody, request: Request):
+    async with _engine(request).begin() as conn:
+        deleted = (await conn.execute(text("DELETE FROM public.tracker_users WHERE email=:email RETURNING id"),
+                                      {"email": body.email})).scalar_one_or_none()
+    if deleted is None: raise HTTPException(404, "tracker user not found")
+    return {"deleted": True, "user_id": str(deleted),
+            "note": "User ASINs and keywords were cascade-deleted; shared public SERP snapshots were retained."}
