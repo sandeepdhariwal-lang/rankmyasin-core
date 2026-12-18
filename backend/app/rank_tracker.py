@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from statistics import mediam
+from statistics import median
 from typing import Any, Iterable
 
 
@@ -15,16 +15,8 @@ def _day(value: Any) -> date:
 
 
 def classify_keyword(snapshots: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    """Classify daily snapshots (oldest first) using fixed 7-day windows.
-
-    Lower rank numbers are better. Missing organic rank is not converted to a
-    fabricated value; it remains absent from medians and is used explicitly
-    for page-one disappearance logic.
-    """
-    rows = sorted(
-        (dict(r) for r in snapshots),
-        key=lambda r: _day(r["captured_date"]),
-    )
+    """Classify daily snapshots (oldest first) using fixed 7-day windows."""
+    rows = sorted((dict(r) for r in snapshots), key=lambda r: _day(r["captured_date"]))
     if not rows:
         return {
             "status": "holding_strong", "organic_median_7d": None,
@@ -40,18 +32,18 @@ def classify_keyword(snapshots: Iterable[dict[str, Any]]) -> dict[str, Any]:
     previous = [r for r in rows if previous_start <= _day(r["captured_date"]) <= previous_end]
 
     current_org = [int(r["organic_rank"]) for r in current if r.get("organic_rank") is not None]
-    previous_orgg = [int(r["organic_rank"]) for r in previous if r.get("organic_rank") is not None]
-    current_median = median(current_orgg) if current_org else None
-    previous_median = median(previous_orgg) if previous_orgg else None
-    delta = (current_median - previous_median) if current_median is not None and previous_median is not None else None
+    previous_org = [int(r["organic_rank"]) for r in previous if r.get("organic_rank") is not None]
+    current_median = median(current_org) if current_org else None
+    previous_median = median(previous_org) if previous_org else None
+    delta = current_median - previous_median if current_median is not None and previous_median is not None else None
 
     by_day = {_day(r["captured_date"]): r for r in rows}
     streak = 0
     cursor = latest_day
     while cursor in by_day:
-        r = by_day[cursor]
-        o, s = r.get("organic_rank"), r.get("sponsored_rank")
-        if o is None or s is None or int(o) > 5 or int(s) > 5:
+        row = by_day[cursor]
+        organic, sponsored = row.get("organic_rank"), row.get("sponsored_rank")
+        if organic is None or sponsored is None or int(organic) > 5 or int(sponsored) > 5:
             break
         streak += 1
         cursor -= timedelta(days=1)
@@ -62,11 +54,8 @@ def classify_keyword(snapshots: Iterable[dict[str, Any]]) -> dict[str, Any]:
         for r in previous
     )
     midweek_alert = bool(
-        prior_top10
-        and latest.get("organic_rank") is None
-        and latest.get("sponsored_rank") is None
+        prior_top10 and latest.get("organic_rank") is None and latest.get("sponsored_rank") is None
     )
-
     slipping = (delta is not None and delta >= 4) or (
         latest.get("organic_rank") is None and latest.get("sponsored_rank") is not None
     )
