@@ -89,7 +89,7 @@ async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, req
 
     captured_at = datetime.now(timezone.utc)
     day = captured_at.date()
-    scope_hash = sha256(f"{body.email}\\0{body.keyword.casefold()}".encode("utf-8")).hexdigest()
+    scope_hash = sha256(body.keyword.casefold().encode("utf-8")).hexdigest()
     lock_base = f"rankmyasin:crawlbase-collect:v1:{body.marketplace}:{day.isoformat()}:{scope_hash}"
     lock_key, done_key = f"{lock_base}:lock", f"{lock_base}:done"
     lock_token = uuid4().hex
@@ -97,7 +97,7 @@ async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, req
     try:
         if await redis.get(done_key):
             raise HTTPException(409, "a provider collection for this keyword already completed today")
-        acquired = await redis.set(lock_key, lock_token, nx=True, ex=180)
+        acquired = await redis.set(lock_key, lock_token, nx=True, ex=300)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001
