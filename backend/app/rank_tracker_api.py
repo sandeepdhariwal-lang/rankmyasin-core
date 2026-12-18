@@ -133,8 +133,13 @@ async def keyword_history(asin: str, slug: str, request: Request, email: str = Q
         if len(matches) > 1: raise HTTPException(409, "keyword slug collision; use a unique keyword")
         kw = matches[0]
         rows = (await conn.execute(text("""
-            SELECT captured_date, organic_rank, sponsored_rank FROM public.public_serp_snapshots
-            WHERE keyword=:kw AND marketplace=:market AND asin=:asin ORDER BY captured_date
+            SELECT s.captured_date, s.organic_rank, s.sponsored_rank, s.source_type,
+                   b.source_reference, b.search_location, b.language_code, b.device, b.captured_at
+            FROM public.public_serp_snapshots s
+            LEFT JOIN public.serp_import_batches b ON b.id = s.import_batch_id
+            WHERE lower(s.keyword)=lower(:kw) AND s.marketplace=:market AND s.asin=:asin
+              AND s.source_type IN ('manual_import', 'authorized_provider')
+            ORDER BY s.captured_date
         """), {"kw": kw["keyword"], "market": marketplace, "asin": asin.upper()})).mappings().all()
         classification = classify_keyword(rows)
         if rows:

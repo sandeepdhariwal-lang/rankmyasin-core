@@ -2,7 +2,7 @@
 
 ## Status
 
-Provider-neutral organic-rank normalization only. No page acquisition, live Amazon traffic, scheduled collection or database writes are enabled by this slice. The approved MVP remains manual/import-first until an authorized, reliable source is selected and validated.
+Provider-neutral organic-rank normalization plus manual-import persistence. No page acquisition, live Amazon traffic or scheduled collection is enabled. The approved MVP remains manual/import-first until an authorized, reliable source is selected and validated.
 
 ## Input contract
 
@@ -36,4 +36,4 @@ Amazon's current Conditions of Use prohibit data-mining, robots or similar extra
 
 ## Next dependency
 
-Continue with a manual/import adapter that accepts a documented result file, validates provenance and measurement conditions, then writes organic-only snapshots with source metadata and idempotency. A live provider adapter is a separate, gated implementation after source approval.
+The manual adapter now validates a documented result file and persists organic-only snapshots through an authenticated API. An import-batch ledger records provenance; a PostgreSQL unique index enforces one batch per case-insensitive keyword, marketplace and capture date; Redis serializes concurrent requests and caches successful batches. Live provider adapters and scheduled collection remain separate, gated implementations after source approval.
