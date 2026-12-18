@@ -6,6 +6,8 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
+
+from app.db import fetch_one
 from app.rank_tracker import classify_keyword, keyword_slug
 
 router = APIRouter(tags=["Internal Rank Tracker"])
@@ -101,10 +103,25 @@ async def start_tracking(body: TrackStartBody, request: Request):
             additions = [k for k in body.keywords if k.casefold() not in set(known)]
             if len(known) + len(additions) > 10: raise HTTPException(409, "maximum of 10 keywords allowed per ASIN")
             for kw in additions:
+                existing_group = await fetch_one(conn, """
+                    SELECT id FROM public.tracker_keyword_groups
+                    WHERE user_id = :u AND lower(keyword) = lower(:kw) AND marketplace = :market
+                """, u=user["id"], kw=kw, market=body.marketplace)
+                if existing_group:
+                    raise HTTPException(409, "this keyword already has a primary ASIN; add this ASIN as a competitor")
+                group = await fetch_one(conn, """
+                    INSERT INTO public.tracker_keyword_groups(
+                        user_id, keyword, marketplace, search_depth, primary_tracked_asin_id
+                    )
+                    VALUES (:u, :kw, :market, 2, :a)
+                    RETURNING id
+                """, u=user["id"], kw=kw, market=body.marketplace, a=aid)
                 await conn.execute(text("""
-                    INSERT INTO public.tracked_keywords(tracked_asin_id, keyword, marketplace)
-                    VALUES (:a, :kw, :market)
-                """), {"a": aid, "kw": kw, "market": body.marketplace})
+                    INSERT INTO public.tracked_keywords(
+                        tracked_asin_id, keyword, marketplace, keyword_group_id, track_role
+                    )
+                    VALUES (:a, :kw, :market, :group_id, 'primary')
+                """), {"a": aid, "kw": kw, "market": body.marketplace, "group_id": group["id"]})
                 added += 1
     return {"user_id": str(user["id"]), "asin": body.asin.upper(), "marketplace": body.marketplace,
             "tracked_asin_id": str(aid), "keywords_added": added}
@@ -164,10 +181,25 @@ async def add_keywords(asin: str, body: AddKeywordsBody, request: Request):
         additions = [k for k in body.keywords if k.casefold() not in set(known)]
         if len(known) + len(additions) > 10: raise HTTPException(409, "maximum of 10 keywords allowed per ASIN")
         for kw in additions:
+            existing_group = await fetch_one(conn, """
+                SELECT id FROM public.tracker_keyword_groups
+                WHERE user_id = :u AND lower(keyword) = lower(:kw) AND marketplace = :market
+            """, u=p["user_id"], kw=kw, market=body.marketplace)
+            if existing_group:
+                raise HTTPException(409, "this keyword already has a primary ASIN; add this ASIN as a competitor")
+            group = await fetch_one(conn, """
+                INSERT INTO public.tracker_keyword_groups(
+                    user_id, keyword, marketplace, search_depth, primary_tracked_asin_id
+                )
+                VALUES (:u, :kw, :market, 2, :a)
+                RETURNING id
+            """, u=p["user_id"], kw=kw, market=body.marketplace, a=p["tracked_asin_id"])
             await conn.execute(text("""
-                INSERT INTO public.tracked_keywords(tracked_asin_id, keyword, marketplace)
-                VALUES (:a, :kw, :market)
-            """), {"a": p["tracked_asin_id"], "kw": kw, "market": body.marketplace})
+                INSERT INTO public.tracked_keywords(
+                    tracked_asin_id, keyword, marketplace, keyword_group_id, track_role
+                )
+                VALUES (:a, :kw, :market, :group_id, 'primary')
+            """), {"a": p["tracked_asin_id"], "kw": kw, "market": body.marketplace, "group_id": group["id"]})
     return {"asin": asin.upper(), "keywords_added": len(additions), "keyword_count": len(known)+len(additions)}
 
 @router.delete("/track/user")

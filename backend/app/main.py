@@ -64,6 +64,9 @@ def require_token(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) 
 from app.rank_tracker_api import router as rank_tracker_router
 app.include_router(rank_tracker_router, dependencies=[Depends(require_token)])
 
+from app.rank_tracker_groups_api import router as rank_tracker_groups_router
+app.include_router(rank_tracker_groups_router, dependencies=[Depends(require_token)])
+
 from app.serp_import_api import router as serp_import_router
 app.include_router(serp_import_router, dependencies=[Depends(require_token)])
 
