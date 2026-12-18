@@ -2,7 +2,7 @@
 
 ## Status
 
-Provider-neutral normalization and deterministic rank calculation only. No page acquisition, live Amazon traffic, scheduled collection or database writes are enabled by this slice. The approved MVP remains manual/import-first until an authorized, reliable source is selected and validated.
+Provider-neutral organic-rank normalization only. No page acquisition, live Amazon traffic, scheduled collection or database writes are enabled by this slice. The approved MVP remains manual/import-first until an authorized, reliable source is selected and validated.
 
 ## Input contract
 
@@ -10,26 +10,30 @@ Provider-neutral normalization and deterministic rank calculation only. No page 
 
 - `keyword`: non-empty search query.
 - `marketplace`: `US`, `UK`, `DE` or `AU`.
-- `source`: identifier for the authorized provider or import source.
+- `source`: identifier for the authorized observation source or import.
 - `captured_at`: timezone-aware observation timestamp.
 - `target_asins`: unique 10-character ASINs to rank.
 - `pages`: one or two complete, sequential pages. Each page carries `page_number`, `complete=true` and a list of results. Each result carries `asin`, explicit `placement` (`organic` or `sponsored`) and a positive within-page `position`.
 
-Unknown or missing placement is rejected. It is never silently inferred as organic or sponsored.
+Unknown or missing placement is rejected. It is never silently inferred as organic.
 
 ## Rank semantics
 
-- Organic rank is the one-based position among unique organic ASINs only. Sponsored slots do not increment it.
-- Sponsored rank is the one-based position among unique sponsored ASINs only.
-- The same ASIN may have both ranks.
-- Repeated ASINs are deduplicated independently by placement; the earliest page/position occurrence wins.
-- A target absent from all complete pages checked is `not_found`, with both ranks `null`, never rank zero.
-- Results preserve source, capture timestamp, marketplace, keyword, pages checked, and observed organic/sponsored depths.
+- Organic rank is the one-based position among unique organic ASINs only.
+- Sponsored placements are validated and then excluded from rank calculation and output.
+- A target appearing only in sponsored placements is `not_found` for the organic-only MVP.
+- Repeated organic ASINs are deduplicated; the earliest page/position occurrence wins.
+- A target absent from all complete pages checked is `not_found`, with a null rank—not rank zero.
+- Results preserve source, capture timestamp, marketplace, keyword, pages checked and observed organic depth.
 
 ## Rejected observations
 
 Reject invalid ASINs, invalid marketplace, duplicate target ASINs, duplicate pages, page gaps, incomplete pages, missing/unknown placement labels, duplicate slot positions, naive timestamps, and a non-terminal empty page. Rejection prevents incomplete or ambiguous data from becoming a rank claim.
 
+## Source authorization gate
+
+Amazon's current Conditions of Use prohibit data-mining, robots or similar extraction tools to collect/reuse Amazon content without express written consent. Third-party SERP providers advertise Amazon result extraction, but provider-side legal coverage is not by itself evidence of Amazon authorization. Do not connect a live provider or schedule collection until the relevant written permission/contract and permitted downstream use have been reviewed.
+
 ## Next dependency
 
-Select and validate an authorized SERP acquisition source before adding a live adapter or scheduled worker. Then add persistence with source/depth metadata and Redis idempotency; do not write synthetic fixtures as production observations.
+Continue with a manual/import adapter that accepts a documented result file, validates provenance and measurement conditions, then writes organic-only snapshots with source metadata and idempotency. A live provider adapter is a separate, gated implementation after source approval.
