@@ -1,8 +1,8 @@
-"""Provider-neutral normalization and rank calculation for SERP observations.
+"""Provider-neutral normalization for organic SERP observations.
 
 This module does not acquire pages or write to the database. It accepts complete,
-explicitly classified page observations from an authorized source and produces
-reproducible organic and sponsored ranks for the requested ASINs.
+explicitly classified page observations from an approved import/source and produces
+reproducible organic ranks for the requested ASINs. Sponsored placements are excluded.
 """
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ class SerpContractError(ValueError):
 class AsinRank:
     asin: str
     organic_rank: int | None
-    sponsored_rank: int | None
     presence: str
 
 
@@ -37,7 +36,6 @@ class NormalizedSerpSnapshot:
     captured_at: datetime
     pages_checked: tuple[int, ...]
     organic_depth: int
-    sponsored_depth: int
     ranks: dict[str, AsinRank]
 
 
@@ -60,15 +58,16 @@ def normalize_serp_pages(
     target_asins: Sequence[str],
     max_pages: int = 2,
 ) -> NormalizedSerpSnapshot:
-    """Normalize complete sequential pages and calculate independent rank tracks.
+    """Normalize complete sequential pages and calculate organic-only ranks.
 
     Each page must be a mapping with ``page_number``, ``complete`` and ``results``.
-    Each result must contain ``asin``, ``placement`` (organic or sponsored)
-    and a positive integer ``position`` within that page. Sponsored rows never
-    increment organic rank.
+    Each result must contain ``asin``, explicit ``placement`` (organic or sponsored)
+    and a positive integer ``position`` within that page.
 
-    Repeated ASINs are deduplicated independently within organic and sponsored
-    placements. The earliest page/position occurrence wins.
+    Sponsored placements are validated and then excluded entirely from organic
+    rank calculation and output. A sponsored-only target is therefore ``not_found``
+    for the approved organic-only MVP. Repeated organic ASINs are deduplicated;
+    the earliest page/position occurrence wins.
     """
     if not isinstance(keyword, str) or not keyword.strip():
         raise SerpContractError("keyword must not be empty")
@@ -141,44 +140,26 @@ def normalize_serp_pages(
         raise SerpContractError("an empty page cannot be followed by another page")
 
     organic_rank_by_asin: dict[str, int] = {}
-    sponsored_rank_by_asin: dict[str, int] = {}
     seen_organic: set[str] = set()
-    seen_sponsored: set[str] = set()
     organic_depth = 0
-    sponsored_depth = 0
 
     for _, rows in normalized_pages:
         for _, placement, asin in rows:
-            if placement == "organic":
-                if asin in seen_organic:
-                    continue
-                seen_organic.add(asin)
-                organic_depth += 1
-                organic_rank_by_asin[asin] = organic_depth
-            else:
-                if asin in seen_sponsored:
-                    continue
-                seen_sponsored.add(asin)
-                sponsored_depth += 1
-                sponsored_rank_by_asin[asin] = sponsored_depth
+            if placement != "organic":
+                continue
+            if asin in seen_organic:
+                continue
+            seen_organic.add(asin)
+            organic_depth += 1
+            organic_rank_by_asin[asin] = organic_depth
 
     ranks: dict[str, AsinRank] = {}
     for asin in targets:
         organic_rank = organic_rank_by_asin.get(asin)
-        sponsored_rank = sponsored_rank_by_asin.get(asin)
-        if organic_rank is not None and sponsored_rank is not None:
-            presence = "found_organic_and_sponsored"
-        elif organic_rank is not None:
-            presence = "found_organic_only"
-        elif sponsored_rank is not None:
-            presence = "found_sponsored_only"
-        else:
-            presence = "not_found"
         ranks[asin] = AsinRank(
             asin=asin,
             organic_rank=organic_rank,
-            sponsored_rank=sponsored_rank,
-            presence=presence,
+            presence="found_organic" if organic_rank is not None else "not_found",
         )
 
     return NormalizedSerpSnapshot(
@@ -188,6 +169,5 @@ def normalize_serp_pages(
         captured_at=captured_at,
         pages_checked=tuple(actual_page_numbers),
         organic_depth=organic_depth,
-        sponsored_depth=sponsored_depth,
         ranks=ranks,
     )
