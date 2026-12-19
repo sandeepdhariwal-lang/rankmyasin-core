@@ -12,6 +12,8 @@
 #   {"action": "get", "path": "/product-types/TEETHER/definition"}       any read-only GET
 #   {"action": "backfill", "asins": ["..."], "weeks": 10}                load past SQP + Sales & Traffic weeks (read-only)
 #   {"action": "intentgraph", "asin": "..."}                             save an IntentGraph run (read-only on Amazon)
+#   {"action": "gold_save", "asin": "...", "batch": 1, "judged_by": "...", "judged_at": "...", "items": [...]}  owner judgments
+#   {"action": "gold_eval", "asin": "..."}                               engine vs owner on the gold set (read-only on Amazon)
 #   preview also takes "claims": [{field, text, line_keys, verdict, verdict_by}] for the truth gate
 # "approve" is the only action that changes the live listing. Commit it only on the seller's
 # explicit approval of that change's previewed before/after.
@@ -66,6 +68,8 @@ jobs:
                         case "$path" in /*) code=$(call GET "$path") ;; *) code=0; echo '{"detail":"path must start with /"}' > body.json ;; esac ;;
               backfill) code=$(call POST "/ops/sqp-backfill" "$(jq -c '{asins, weeks, skip_weeks: (.skip_weeks // 0), spacing_s: (.spacing_s // 180)}' "$req")") ;;   # read-only on Amazon
               intentgraph) code=$(call POST "/asins/$(jq -r .asin "$req")/intentgraph/runs") ;;      # read-only on Amazon
+              gold_save) code=$(call POST "/asins/$(jq -r .asin "$req")/gold" "$(jq -c '{batch, judged_by, judged_at, items}' "$req")") ;;
+              gold_eval) code=$(call POST "/asins/$(jq -r .asin "$req")/gold/eval") ;;              # read-only on Amazon
               readback) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/readback") ;;
               *)        code=0; echo '{"detail":"unknown action"}' > body.json ;;
             esac
