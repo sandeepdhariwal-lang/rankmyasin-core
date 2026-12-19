@@ -139,7 +139,12 @@ Return {"clusters": [...]} sorted by mention_count descending."""
 INTENT_SYSTEM = """You label Amazon search queries with shopper-intent facets. For each query return
 {"query": str, "product_type": str|null, "audience": str|null (e.g. "0-6 months", "newborn"),
 "material": str|null, "occasion": str|null, "attributes": [str], "is_gift": bool, "complement_of": str|null
-(set when the query is for an accessory used WITH the core product, e.g. "teether clip")}.
+(set when the query is for an accessory used WITH the core product, e.g. "teether clip"),
+"brand": str|null (a brand or shop name the shopper typed, e.g. "itzy ritzy"; null if none),
+"claims": [str] (product claims the shopper requires, in plain words, e.g. "made in usa", "freezer safe",
+"lead free", "organic"; empty if none)}.
+product_type is the thing the shopper wants to buy, including its head noun ("teething necklace", "teething
+tablets", "baby toys").
 Return {"intents": [...]} in the same order as the input."""
 
 RUFUS_SYSTEM = """You simulate Amazon Rufus answering shopper questions about one product using ONLY the provided PDP

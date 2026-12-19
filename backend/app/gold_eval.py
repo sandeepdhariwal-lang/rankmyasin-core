@@ -41,7 +41,12 @@ def score(gold: list[dict], labels: dict[str, dict]) -> dict[str, Any]:
     agree = scored = 0
     for g in gold:
         lab = labels.get(g["search_query"])
-        engine_fit = owner_fit(lab["esci_label"], bool(lab.get("material_conflict"))) if lab else None
+        if not lab:
+            engine_fit = None
+        elif lab.get("fit"):
+            engine_fit = lab["fit"]  # owner-scale fit from app.intent_fit
+        else:
+            engine_fit = owner_fit(lab["esci_label"], bool(lab.get("material_conflict")))
         if engine_fit is not None:
             scored += 1
             agree += engine_fit == g["fit"]
@@ -51,7 +56,8 @@ def score(gold: list[dict], labels: dict[str, dict]) -> dict[str, Any]:
                      "engine_esci": lab["esci_label"] if lab else None, "engine_fit": engine_fit,
                      "agree": engine_fit == g["fit"] if engine_fit else None,
                      "confidence": lab.get("confidence") if lab else None,
-                     "rationale": lab.get("rationale") if lab else None})
+                     "rationale": lab.get("rationale") if lab else None,
+                     "fit_reason": lab.get("fit_reason") if lab else None})
     return {"n": len(gold), "scored": scored, "agree": agree,
             "agreement": round(agree / scored, 3) if scored else None,
             "confusion": dict(sorted(confusion.items())), "rows": rows}
@@ -61,6 +67,7 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
     """live: {"current": {title, bullets, description, ...}, "attributes": raw listing attributes} from SP-API.
     Runs the engine as it would run today on the live listing: entities (1C), intents (2B), ESCI (3A)."""
     from app.analysis import extract_entities
+    from app.intent_fit import intent_fit
     from app.intentgraph_run import ENGINE_RELEASE
     from app.layers.layer1_ner import facts_from_raw
     from app.layers.layer2_mining import run_layer2b
@@ -68,7 +75,8 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
 
     s = get_settings()
     async with engine.begin() as conn:
-        a = await fetch_one(conn, "SELECT asin_id, tenant_id, asin FROM public.asins WHERE asin=:a", a=asin)
+        a = await fetch_one(conn, """SELECT a.asin_id, a.tenant_id, a.asin, t.brand_name FROM public.asins a
+                                     JOIN public.tenants t USING (tenant_id) WHERE a.asin=:a""", a=asin)
         if not a:
             raise LookupError(f"ASIN {asin} not found")
         gold = await fetch_all(conn, """SELECT search_query, fit, need FROM public.gold_judgments
@@ -87,6 +95,8 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
                "item_highlights": cur.get("item_highlights"), "description": cur.get("description"),
                "backend_keywords": cur.get("backend_keywords"), "a_plus_text": None,
                "raw_attributes": live.get("attributes") or {}, "price_usd": None}
+    coo = (live.get("attributes") or {}).get("country_of_origin") or []
+    country = coo[0].get("value") if coo and isinstance(coo[0], dict) else None
     queries = [g["search_query"] for g in gold]
     ctx.sqp = [{"search_query": q, "week_start_date": None} for q in queries]
     status = "failed"
@@ -109,6 +119,8 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
                          "cosine_similarity": round(sim, 4),
                          "material_conflict": any(c.startswith("material:")
                                                   for c in _conflicts(intent, ctx.entities, pdp_low))}
+            labels[q]["fit"], labels[q]["fit_reason"] = intent_fit(intent, label, ctx.entities, pdp_low,
+                                                                   own_brand=a["brand_name"], country_of_origin=country)
         result = score([dict(g) for g in gold], labels)
         for r in result["rows"]:
             r["intent"] = ctx.intents.get(r["search_query"], {})
