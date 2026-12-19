@@ -1,13 +1,1010 @@
 {
-  "action": "get",
-  "http_status": 200,
-  "request_commit": "05457c15f19a5a8742b75f6a34ebb08a54209813",
+  "action": "gold_eval",
+  "http_status": 201,
+  "request_commit": "9c724eca1091b7ee3fcd810bacfcf2335dd1f13d",
   "response": {
-    "status": "ok",
-    "db": true,
-    "redis": true,
-    "llm_mode": "live",
-    "ingest_mode": "sp_api",
-    "commit": "530504ca356c6b609a8b9521ccbe109342db221e"
+    "eval_id": "e7905961-e124-4376-88b7-a884474ddcfd",
+    "asin": "B0DH4KZMP5",
+    "engine_release": "v0.2.0-dev",
+    "n": 40,
+    "scored": 40,
+    "agree": 37,
+    "agreement": 0.925,
+    "confusion": {
+      "E>E": 14,
+      "N>E": 1,
+      "N>N": 10,
+      "S>E": 2,
+      "S>S": 13
+    },
+    "rows": [
+      {
+        "search_query": "baby rattle",
+        "gold_fit": "S",
+        "gold_need": "gift",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": false,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "baby rattle",
+          "product_type": "baby rattle",
+          "audience": "baby",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "baby stocking stuffers",
+        "gold_fit": "S",
+        "gold_need": "gift",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "baby stocking stuffers",
+          "product_type": "baby toys",
+          "audience": "baby",
+          "material": null,
+          "occasion": "stocking stuffer",
+          "attributes": [],
+          "is_gift": true,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "baby toys 0-6 months",
+        "gold_fit": "S",
+        "gold_need": "gift",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "baby toys 0-6 months",
+          "product_type": "baby toys",
+          "audience": "0-6 months",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "freezerteething toys",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "claim 'freezer safe' contradicts the listing",
+        "intent": {
+          "query": "freezerteething toys",
+          "product_type": "teething toys",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "freezer safe"
+          ]
+        }
+      },
+      {
+        "search_query": "itzy ritzy teether",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "another brand: itzy ritzy",
+        "intent": {
+          "query": "itzy ritzy teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": "itzy ritzy",
+          "claims": []
+        }
+      },
+      {
+        "search_query": "lead free teether for baby",
+        "gold_fit": "E",
+        "gold_need": "safe",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "lead free teether for baby",
+          "product_type": "teether",
+          "audience": "baby",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "lead free"
+          ]
+        }
+      },
+      {
+        "search_query": "leather teether for babies",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "S",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.933,
+        "rationale": "Substitute: attribute mismatch: material:leather.",
+        "fit_reason": "another material",
+        "intent": {
+          "query": "leather teether for babies",
+          "product_type": "teether",
+          "audience": "baby",
+          "material": "leather",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "montessori teether",
+        "gold_fit": "E",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "montessori teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [
+            "montessori"
+          ],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "natural baby toys",
+        "gold_fit": "S",
+        "gold_need": "gift",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "natural baby toys",
+          "product_type": "baby toys",
+          "audience": "baby",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "natural"
+          ]
+        }
+      },
+      {
+        "search_query": "natural rubber teether",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "S",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.943,
+        "rationale": "Substitute: attribute mismatch: material:natural rubber.",
+        "fit_reason": "another material",
+        "intent": {
+          "query": "natural rubber teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": "natural rubber",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "natural"
+          ]
+        }
+      },
+      {
+        "search_query": "newborn toys",
+        "gold_fit": "S",
+        "gold_need": "gift",
+        "engine_esci": "S",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.912,
+        "rationale": "Substitute: attribute mismatch: age:newborn.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "newborn toys",
+          "product_type": "toys",
+          "audience": "newborn",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "non toxic teething toys",
+        "gold_fit": "E",
+        "gold_need": "safe",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "non toxic teething toys",
+          "product_type": "teething toys",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "non toxic"
+          ]
+        }
+      },
+      {
+        "search_query": "stainless steel teether",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "S",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.923,
+        "rationale": "Substitute: attribute mismatch: material:stainless steel.",
+        "fit_reason": "another material",
+        "intent": {
+          "query": "stainless steel teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": "stainless steel",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "teething necklace wood",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "different product: teething necklace",
+        "intent": {
+          "query": "teething necklace wood",
+          "product_type": "teething necklace",
+          "audience": null,
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "teething tablets",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "different product: teething tablets",
+        "intent": {
+          "query": "teething tablets",
+          "product_type": "teething tablets",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "teething toys 3-6 months+",
+        "gold_fit": "E",
+        "gold_need": "age",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "teething toys 3-6 months+",
+          "product_type": "teething toys",
+          "audience": "3-6 months+",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "usa made baby toys",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "claim 'made in usa' contradicts country of origin IN",
+        "intent": {
+          "query": "usa made baby toys",
+          "product_type": "baby toys",
+          "audience": "baby",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "made in usa"
+          ]
+        }
+      },
+      {
+        "search_query": "wooden baby toys 0-6 months",
+        "gold_fit": "S",
+        "gold_need": "gift",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "wooden baby toys 0-6 months",
+          "product_type": "baby toys",
+          "audience": "0-6 months",
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "wooden pacifier",
+        "gold_fit": "S",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "mouth object in our material: pacifier",
+        "intent": {
+          "query": "wooden pacifier",
+          "product_type": "pacifier",
+          "audience": null,
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "wooden teething ring",
+        "gold_fit": "E",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "wooden teething ring",
+          "product_type": "teething ring",
+          "audience": null,
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "baby gifts",
+        "gold_fit": "S",
+        "gold_need": "age",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "baby gifts",
+          "product_type": "baby gifts",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": true,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "baby teether toys",
+        "gold_fit": "E",
+        "gold_need": "use",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "baby teether toys",
+          "product_type": "teether toys",
+          "audience": "baby",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "banana teether",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": false,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "banana teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [
+            "banana shaped"
+          ],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "gifts for 9 month old girl",
+        "gold_fit": "S",
+        "gold_need": "age",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "gifts for 9 month old girl",
+          "product_type": "gifts",
+          "audience": "9 month old girl",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": true,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "hippotoys",
+        "gold_fit": "E",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "own brand",
+        "intent": {
+          "query": "hippotoys",
+          "product_type": "toys",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": "hippotoys",
+          "claims": []
+        }
+      },
+      {
+        "search_query": "maple teether",
+        "gold_fit": "S",
+        "gold_need": "mat",
+        "engine_esci": "S",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.931,
+        "rationale": "Substitute: attribute mismatch: material:maple wood.",
+        "fit_reason": "another wood: maple wood",
+        "intent": {
+          "query": "maple teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": "maple wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "montessori toys 6 months+",
+        "gold_fit": "S",
+        "gold_need": "age",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "broad or gift search",
+        "intent": {
+          "query": "montessori toys 6 months+",
+          "product_type": "montessori toys",
+          "audience": "6 months+",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "natural teether",
+        "gold_fit": "E",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "natural teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "natural"
+          ]
+        }
+      },
+      {
+        "search_query": "neem wood teether",
+        "gold_fit": "S",
+        "gold_need": "mat",
+        "engine_esci": "S",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.95,
+        "rationale": "Substitute: attribute mismatch: material:neem wood.",
+        "fit_reason": "another wood: neem wood",
+        "intent": {
+          "query": "neem wood teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": "neem wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "no drop teether",
+        "gold_fit": "S",
+        "gold_need": "use",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": false,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "no drop teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [
+            "no drop"
+          ],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "organic teethers",
+        "gold_fit": "S",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "claim 'organic' is not on the listing or fact sheet",
+        "intent": {
+          "query": "organic teethers",
+          "product_type": "teethers",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": [
+            "organic"
+          ]
+        }
+      },
+      {
+        "search_query": "razbaby teether",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "another brand: razbaby",
+        "intent": {
+          "query": "razbaby teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": "razbaby",
+          "claims": []
+        }
+      },
+      {
+        "search_query": "teether",
+        "gold_fit": "E",
+        "gold_need": "use",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "teether",
+          "product_type": "teether",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "teether toys for babies 0-6 months",
+        "gold_fit": "E",
+        "gold_need": "use",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "teether toys for babies 0-6 months",
+          "product_type": "teether toys",
+          "audience": "0-6 months",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "teething biscuits",
+        "gold_fit": "N",
+        "gold_need": null,
+        "engine_esci": "E",
+        "engine_fit": "N",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "different product: teething biscuits",
+        "intent": {
+          "query": "teething biscuits",
+          "product_type": "teething biscuits",
+          "audience": null,
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "teething toys 6-12 months+",
+        "gold_fit": "E",
+        "gold_need": "use",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "teething toys 6-12 months+",
+          "product_type": "teething toys",
+          "audience": "6-12 months+",
+          "material": null,
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "wooden rattle",
+        "gold_fit": "E",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "wooden rattle",
+          "product_type": "wooden rattle",
+          "audience": null,
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "wooden teether spoons for babies",
+        "gold_fit": "S",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "S",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "mouth object in our material: wooden teether spoons",
+        "intent": {
+          "query": "wooden teether spoons for babies",
+          "product_type": "wooden teether spoons",
+          "audience": "babies",
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "wooden teethers for babies",
+        "gold_fit": "E",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "wooden teethers for babies",
+          "product_type": "wooden teethers",
+          "audience": "babies",
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      },
+      {
+        "search_query": "wooden teething toys for 6 months old",
+        "gold_fit": "E",
+        "gold_need": "mat",
+        "engine_esci": "E",
+        "engine_fit": "E",
+        "agree": true,
+        "confidence": 0.99,
+        "rationale": "Product type and attributes match the query intent.",
+        "fit_reason": "ESCI E",
+        "intent": {
+          "query": "wooden teething toys for 6 months old",
+          "product_type": "wooden teething toys",
+          "audience": "6 months old",
+          "material": "wood",
+          "occasion": null,
+          "attributes": [],
+          "is_gift": false,
+          "complement_of": null,
+          "brand": null,
+          "claims": []
+        }
+      }
+    ],
+    "entities": {
+      "materials": [
+        {
+          "name": "Beech Wood",
+          "detail": "solid beechwood"
+        },
+        {
+          "name": "Walnut Wood",
+          "detail": "walnut wood piece"
+        },
+        {
+          "name": "beechwood",
+          "detail": null
+        },
+        {
+          "name": "walnut",
+          "detail": null
+        }
+      ],
+      "excluded_materials": [
+        "artificial coatings",
+        "batteries",
+        "electronic parts",
+        "harmful adhesives",
+        "harmful adhesives free",
+        "paint",
+        "plastic",
+        "plastic free",
+        "silicone",
+        "synthetic",
+        "synthetic free",
+        "toxic paint",
+        "toxic paint free",
+        "treated wood",
+        "treated wood free"
+      ],
+      "age_guidance": {
+        "min_months": 3,
+        "max_months": 12,
+        "raw": "3-12 Months | 3-12 months | from 3 months | from 3 months",
+        "conflicting_age_statements": false,
+        "catalog_min_months": 3,
+        "catalog_age_range": "Baby 3 to 12 months"
+      }
+    }
   }
 }
