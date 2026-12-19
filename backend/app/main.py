@@ -1,7 +1,6 @@
 """FastAPI web service."""
 from __future__ import annotations
 
-import hmac
 import json
 from datetime import datetime, timedelta
 import logging
@@ -12,12 +11,12 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.auth import require_token, require_tracker_token  # scoped auth, see app/auth.py (D-016)
 from app.config import get_settings
 from app.db import fetch_all, fetch_one, insert, make_engine
 from app.push_gates import Claim, FactLine, fact_sheet_hash, push_gates, truth_gate
@@ -37,6 +36,12 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(f"tenant {s.TENANT_BRAND!r} not found; run sql/002_seed_hippotoys.sql")
     app.state.tenant_id = t["tenant_id"]
     warn_unpriced(s)
+    if s.crawler_configured and s.sp_api_credentials_present():
+        # D-016: crawler credentials and jobs belong on the separate tracker service
+        # (SERVICE_ROLE=tracker), not in the process that holds the SP-API app's credentials.
+        logging.getLogger("app.main").error(
+            "CRAWLBASE_TOKEN is set alongside SP-API credentials in this service. Move CRAWLBASE_TOKEN "
+            "(and CRAWLBASE_JAVASCRIPT_TOKEN) to the tracker service; see README 'Rank tracker service'.")
     yield
     await app.state.redis.aclose()
     await app.state.engine.dispose()
@@ -47,35 +52,16 @@ app.add_middleware(CORSMiddleware, allow_origins=s.CORS_ORIGINS, allow_credentia
                    allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 
 
-# HTTPBearer registers a security scheme, so /docs shows an "Authorize" button.
-# (A plain `authorization` header parameter is ignored by Swagger UI per the OpenAPI spec.)
-bearer = HTTPBearer(auto_error=False, description="API_TOKEN from the web service's variables")
-
-
-def require_token(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
-    expected_tokens = [
-        token.get_secret_value().strip()
-        for token in (s.API_TOKEN, s.CORE_GATEWAY_TOKEN)
-        if token and token.get_secret_value().strip()
-    ]
-    if not expected_tokens:
-        return  # development only; get_settings() refuses production without API_TOKEN
-    given = (creds.credentials.strip() if creds else "")
-    valid = any(hmac.compare_digest(given.encode(), expected.encode()) for expected in expected_tokens) if given else False
-    if not valid:
-        raise HTTPException(401, "invalid or missing bearer token", headers={"WWW-Authenticate": "Bearer"})
-
-
 # Register the specific /track/groups routes before /track/{asin}; otherwise
 # the generic ASIN route captures "groups" and returns "tracked ASIN not found".
 from app.rank_tracker_groups_api import router as rank_tracker_groups_router
-app.include_router(rank_tracker_groups_router, dependencies=[Depends(require_token)])
+app.include_router(rank_tracker_groups_router, dependencies=[Depends(require_tracker_token)])
 
 from app.rank_tracker_api import router as rank_tracker_router
-app.include_router(rank_tracker_router, dependencies=[Depends(require_token)])
+app.include_router(rank_tracker_router, dependencies=[Depends(require_tracker_token)])
 
 from app.serp_import_api import router as serp_import_router
-app.include_router(serp_import_router, dependencies=[Depends(require_token)])
+app.include_router(serp_import_router, dependencies=[Depends(require_tracker_token)])
 
 
 async def _asin_row(asin: str) -> dict:
