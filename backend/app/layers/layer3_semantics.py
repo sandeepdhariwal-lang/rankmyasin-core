@@ -67,6 +67,7 @@ async def _embed_with_cache(ctx: RunContext, items: list[tuple[str, str, str]]) 
 MATERIAL_QUALIFIERS = {"natural", "organic", "non", "nontoxic", "toxic", "bpa", "free", "eco", "friendly", "all",
                        "pure", "solid", "real", "untreated", "unfinished", "food", "grade", "safe", "100"}
 WOOD_WORDS = {"wood", "wooden", "woods", "beechwood", "beech", "hardwood"}
+WOOD_SPECIES = {"beech", "beechwood", "maple", "walnut", "oak", "cherry", "ash", "birch", "olive", "neem", "acacia"}
 
 
 def material_roots(material: str) -> list[str]:
@@ -92,12 +93,13 @@ def _conflicts(intent: dict, ents: dict, pdp_low: str) -> list[str]:
     mat = (intent.get("material") or "").lower()
     if mat:
         ours_list = [m["name"].lower() if isinstance(m, dict) else str(m).lower() for m in ents.get("materials", [])]
-        ours = " ".join("wood" if any(w in WOOD_WORDS for w in re.findall(r"[a-z]+", m)) else m for m in ours_list)
+        # A product in maple or beech is also "wood", so a "wooden ..." query matches it.
+        ours = " ".join(ours_list + ["wood" for m in ours_list
+                                     if set(re.findall(r"[a-z]+", m)) & (WOOD_WORDS | WOOD_SPECIES)])
         excluded = " ".join(str(e).lower() for e in ents.get("excluded_materials", []))
         for root in material_roots(mat):
             # A material the listing says it is free of ("no silicone") is a conflict even though the word appears.
-            if (root in excluded or negated_in_text(root, pdp_low)
-                    or (root not in ours and (ours_list or root not in pdp_low))):
+            if root in excluded or negated_in_text(root, pdp_low) or (root not in ours and root not in pdp_low):
                 out.append(f"material:{mat}")
                 break
     aud = intent.get("audience") or ""

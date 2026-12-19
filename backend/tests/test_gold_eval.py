@@ -59,3 +59,10 @@ def test_score_maps_esci_to_owner_scale():
     r = score(gold, {"a": {"esci_label": "S"}, "b": {"esci_label": "E"}})
     assert r["agree"] == 0 and r["confusion"] == {"E>S": 1, "N>E": 1}
     assert score([{"search_query": "x", "fit": "N"}], {"x": {"esci_label": "S", "material_conflict": True}})["agree"] == 1
+
+
+def test_wood_species_match_a_wooden_query():
+    maple = {"materials": [{"name": "maple"}], "excluded_materials": [], "age_guidance": {}}
+    text = "maple teething ring, smooth and untreated."
+    assert esci_label(0.9, {"product_type": "teething ring", "material": "wooden"}, maple, text, TH)[0] == "E"
+    assert esci_label(0.9, {"product_type": "teether", "material": "silicone"}, maple, text, TH)[0] == "S"
