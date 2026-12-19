@@ -85,8 +85,12 @@ LIVE_TEXT = ("wooden teether for babies | beechwood teething toy | no paint | hi
              "teether + gentle rattle in one. for babies 3-12 months.")
 
 
-def fit(intent, esci="E"):
-    return intent_fit(intent, esci, FLOWER_ENTS, LIVE_TEXT, own_brand="HippoToys", country_of_origin="IN")[0]
+FACTS = "lead free and phthalate free, confirmed by the cpsia third-party lab report."
+
+
+def fit(intent, esci="E", facts=FACTS):
+    return intent_fit(intent, esci, FLOWER_ENTS, LIVE_TEXT, own_brand="HippoToys", country_of_origin="IN",
+                      facts_low=facts)[0]
 
 
 def test_fit_different_product_by_head_noun():
@@ -116,3 +120,27 @@ def test_fit_claims_against_listing_and_origin():
 def test_fit_material_and_complement():
     assert fit({"product_type": "teether", "material": "silicone"}, esci="S") == "N"
     assert fit({"product_type": "clip", "complement_of": "teether"}, esci="C") == "N"
+
+
+def test_fit_claims_need_listing_or_fact_sheet_support():
+    assert fit({"product_type": "teether", "claims": ["lead free"]}, facts="") == "S"
+    assert fit({"product_type": "teether", "claims": ["organic"]}) == "S"
+    assert fit({"product_type": "teether", "claims": ["no drop"]}) == "S"
+    assert fit({"product_type": "teether", "claims": ["no paint"]}) == "E"
+
+
+def test_fit_other_wood_and_mouth_objects_are_substitutes():
+    assert fit({"product_type": "teether", "material": "maple"}, esci="S") == "S"
+    assert fit({"product_type": "teether", "material": "neem wood"}, esci="S") == "S"
+    assert fit({"product_type": "pacifier", "material": "wooden"}) == "S"
+    assert fit({"product_type": "teether spoons", "material": "wood"}) == "S"
+    assert fit({"product_type": "pacifier"}) == "N"
+    assert fit({"product_type": "pacifier", "material": "silicone"}) == "N"
+
+
+def test_fit_other_brand_stays_not_relevant_even_in_wood():
+    assert fit({"product_type": "teether", "brand": "Razbaby", "material": "wood"}) == "N"
+
+
+def test_fit_implied_material_conflict():
+    assert fit({"product_type": "teether", "material": "silicone"}, esci="E") == "N"

@@ -83,6 +83,10 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
                                          WHERE asin_id=:a ORDER BY batch, search_query""", a=a["asin_id"])
         if not gold:
             raise LookupError(f"no gold judgments for {asin}")
+        fact_rows = await fetch_all(conn, """SELECT l.claim_text FROM public.seller_fact_lines l
+                                             JOIN public.seller_fact_sheets s USING (fact_sheet_id)
+                                             WHERE s.asin_id=:a AND s.tenant_id=:t AND s.is_current""",
+                                    a=a["asin_id"], t=a["tenant_id"])
         run_id = await insert(conn, "pipeline_runs", {"tenant_id": a["tenant_id"], "asin_id": a["asin_id"],
                                                       "run_mode": "gold_eval", "status": "running",
                                                       "triggered_by": "gold_eval"}, returning="run_id")
@@ -95,6 +99,7 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
                "item_highlights": cur.get("item_highlights"), "description": cur.get("description"),
                "backend_keywords": cur.get("backend_keywords"), "a_plus_text": None,
                "raw_attributes": live.get("attributes") or {}, "price_usd": None}
+    facts_low = "\n".join(r["claim_text"] or "" for r in fact_rows).lower()
     coo = (live.get("attributes") or {}).get("country_of_origin") or []
     country = coo[0].get("value") if coo and isinstance(coo[0], dict) else None
     queries = [g["search_query"] for g in gold]
@@ -120,7 +125,8 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
                          "material_conflict": any(c.startswith("material:")
                                                   for c in _conflicts(intent, ctx.entities, pdp_low))}
             labels[q]["fit"], labels[q]["fit_reason"] = intent_fit(intent, label, ctx.entities, pdp_low,
-                                                                   own_brand=a["brand_name"], country_of_origin=country)
+                                                                   own_brand=a["brand_name"], country_of_origin=country,
+                                                                   facts_low=facts_low)
         result = score([dict(g) for g in gold], labels)
         for r in result["rows"]:
             r["intent"] = ctx.intents.get(r["search_query"], {})
