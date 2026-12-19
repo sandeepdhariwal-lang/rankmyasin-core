@@ -84,7 +84,8 @@ def material_roots(material: str) -> list[str]:
 def negated_in_text(root: str, text_low: str) -> bool:
     """True when the listing says it is free of this material ("no plastic, paint or silicone", "BPA-free")."""
     return bool(re.search(rf"\b(?:no|non|without|free of|free from)\b[^.;:|]{{0,60}}?\b{re.escape(root)}", text_low)
-                or re.search(rf"\b{re.escape(root)}[- ]free\b", text_low))
+                # "plastic free" counts; "treated wood free" excludes treated wood, not wood.
+                or re.search(rf"(?<![a-z] )\b{re.escape(root)}[- ]free\b", text_low))
 
 
 def _conflicts(intent: dict, ents: dict, pdp_low: str) -> list[str]:
@@ -96,10 +97,12 @@ def _conflicts(intent: dict, ents: dict, pdp_low: str) -> list[str]:
         # A product in maple or beech is also "wood", so a "wooden ..." query matches it.
         ours = " ".join(ours_list + ["wood" for m in ours_list
                                      if set(re.findall(r"[a-z]+", m)) & (WOOD_WORDS | WOOD_SPECIES)])
-        excluded = " ".join(str(e).lower() for e in ents.get("excluded_materials", []))
+        # An exclusion only counts when it names exactly this material ("plastic free"), not a qualified
+        # one ("treated wood free" does not exclude wood).
+        excluded = {tuple(material_roots(str(e).replace("free", ""))) for e in ents.get("excluded_materials", [])}
         for root in material_roots(mat):
             # A material the listing says it is free of ("no silicone") is a conflict even though the word appears.
-            if root in excluded or negated_in_text(root, pdp_low) or (root not in ours and root not in pdp_low):
+            if (root,) in excluded or negated_in_text(root, pdp_low) or (root not in ours and root not in pdp_low):
                 out.append(f"material:{mat}")
                 break
     aud = intent.get("audience") or ""

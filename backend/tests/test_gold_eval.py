@@ -66,3 +66,13 @@ def test_wood_species_match_a_wooden_query():
     text = "maple teething ring, smooth and untreated."
     assert esci_label(0.9, {"product_type": "teething ring", "material": "wooden"}, maple, text, TH)[0] == "E"
     assert esci_label(0.9, {"product_type": "teether", "material": "silicone"}, maple, text, TH)[0] == "S"
+
+
+def test_qualified_exclusion_does_not_exclude_the_material():
+    # Live Flower listing, 19 Dec 2026: material_type_free includes "Treated wood Free".
+    ents = {"materials": [{"name": "Beechwood"}], "age_guidance": {"min_months": 3},
+            "excluded_materials": ["plastic free", "treated wood", "treated wood free", "toxic paint"]}
+    text = "solid beechwood. plastic free, treated wood free, toxic paint free."
+    assert esci_label(0.9, {"product_type": "teething ring", "material": "wooden"}, ents, text, TH)[0] == "E"
+    assert esci_label(0.9, {"product_type": "teether", "material": "plastic"}, ents, text, TH)[0] == "S"
+    assert negated_in_text("plastic", text) and not negated_in_text("wood", text)
