@@ -114,9 +114,6 @@ def esci_label(sim: float, intent: dict, ents: dict, pdp_low: str, th: dict) -> 
     if intent.get("complement_of"):
         return "C", 0.8, f"Query is for an accessory used with a {intent['complement_of']}."
     conflicts = _conflicts(intent, ents, pdp_low)
-    # Owner-judged gold set (19 Dec 2026): a teether in another material is not relevant, not a substitute.
-    if any(c.startswith("material:") for c in conflicts):
-        return "I", 0.8, "Irrelevant: " + ", ".join(conflicts) + "."
     ptype = intent.get("product_type")
     type_match = bool(ptype) and any(w in pdp_low for w in ptype.split() if len(w) > 3)
     if (type_match or sim >= th["E"]) and not conflicts:

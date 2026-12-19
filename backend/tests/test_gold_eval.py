@@ -1,4 +1,4 @@
-from app.gold_eval import score
+from app.gold_eval import owner_fit, score
 from app.layers.layer2_mining import rule_intent
 from app.layers.layer3_semantics import SIM_THRESHOLDS, esci_label, material_roots, negated_in_text
 
@@ -22,21 +22,22 @@ def test_negated_material_in_listing():
     assert not negated_in_text("wood", FLOWER_TEXT)
 
 
-def test_natural_rubber_is_not_relevant_for_a_wooden_teether():
+def test_natural_rubber_is_a_material_mismatch_for_a_wooden_teether():
     # Gold set 19 Dec 2026: owner judged N; the engine said E at 0.99 because "natural" was read as the material.
     label, _, why = esci_label(0.9, {"product_type": "teether", "material": "natural rubber"}, FLOWER_ENTS, FLOWER_TEXT, TH)
-    assert label == "I" and "rubber" in why
+    assert label == "S" and "material:natural rubber" in why  # Amazon ESCI: another material is a Substitute
+    assert owner_fit(label, True) == "N"                         # the owner's scale: not relevant
 
 
-def test_other_material_is_not_relevant_and_wood_still_matches():
-    assert esci_label(0.9, {"product_type": "teether", "material": "leather"}, FLOWER_ENTS, FLOWER_TEXT, TH)[0] == "I"
+def test_other_material_conflicts_and_wood_still_matches():
+    assert esci_label(0.9, {"product_type": "teether", "material": "leather"}, FLOWER_ENTS, FLOWER_TEXT, TH)[0] == "S"
     assert esci_label(0.9, {"product_type": "teether", "material": "wooden"}, FLOWER_ENTS, FLOWER_TEXT, TH)[0] == "E"
     assert esci_label(0.9, {"product_type": "teether", "material": "natural"}, FLOWER_ENTS, FLOWER_TEXT, TH)[0] == "E"
 
 
 def test_listing_that_excludes_a_material_conflicts_even_if_extractor_listed_it():
     ents = {**FLOWER_ENTS, "materials": FLOWER_ENTS["materials"] + [{"name": "silicone"}]}
-    assert esci_label(0.9, {"product_type": "teether", "material": "silicone"}, ents, FLOWER_TEXT, TH)[0] == "I"
+    assert esci_label(0.9, {"product_type": "teether", "material": "silicone"}, ents, FLOWER_TEXT, TH)[0] == "S"
 
 
 def test_age_mismatch_stays_a_substitute():
@@ -57,3 +58,4 @@ def test_score_maps_esci_to_owner_scale():
     assert r["rows"][3]["engine_fit"] is None and r["rows"][3]["agree"] is None
     r = score(gold, {"a": {"esci_label": "S"}, "b": {"esci_label": "E"}})
     assert r["agree"] == 0 and r["confusion"] == {"E>S": 1, "N>E": 1}
+    assert score([{"search_query": "x", "fit": "N"}], {"x": {"esci_label": "S", "material_conflict": True}})["agree"] == 1

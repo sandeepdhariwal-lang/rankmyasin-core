@@ -2,7 +2,7 @@
 
 The owner judges real search queries (from Search Query Performance) as E (exact), S (substitute) or
 N (not relevant), plus what the buyer needs to see. The engine labels the same queries with its ESCI
-labeller (Layer 3A). Engine labels map to the owner's scale: E->E, S->S, C/I->N.
+labeller (Layer 3A). Engine labels map to the owner's scale: E->E, S->S, C/I->N, and a material mismatch -> N.
 
 The check reads only: it does not write pecos_esci_scores and never calls Amazon. It records one
 gold_eval_runs row so agreement can be tracked release by release.
@@ -27,13 +27,21 @@ log = logging.getLogger(__name__)
 FIT_FROM_ESCI = {"E": "E", "S": "S", "C": "N", "I": "N"}
 
 
+def owner_fit(esci: str, material_conflict: bool) -> str:
+    """ESCI follows Amazon's definition, where another material is a Substitute. The owner's fit is stricter:
+    a product in another material is not relevant to this buyer (gold set, 19 Dec 2026)."""
+    if material_conflict and esci in ("E", "S"):
+        return "N"
+    return FIT_FROM_ESCI[esci]
+
+
 def score(gold: list[dict], labels: dict[str, dict]) -> dict[str, Any]:
-    """gold: [{search_query, fit, need}], labels: query -> {esci_label, confidence, rationale, cosine_similarity}."""
+    """gold: [{search_query, fit, need}], labels: query -> {esci_label, material_conflict, confidence, rationale}."""
     rows, confusion = [], {}
     agree = scored = 0
     for g in gold:
         lab = labels.get(g["search_query"])
-        engine_fit = FIT_FROM_ESCI.get(lab["esci_label"]) if lab else None
+        engine_fit = owner_fit(lab["esci_label"], bool(lab.get("material_conflict"))) if lab else None
         if engine_fit is not None:
             scored += 1
             agree += engine_fit == g["fit"]
@@ -56,7 +64,7 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
     from app.intentgraph_run import ENGINE_RELEASE
     from app.layers.layer1_ner import facts_from_raw
     from app.layers.layer2_mining import run_layer2b
-    from app.layers.layer3_semantics import SIM_THRESHOLDS, _embed_with_cache, esci_label
+    from app.layers.layer3_semantics import SIM_THRESHOLDS, _conflicts, _embed_with_cache, esci_label
 
     s = get_settings()
     async with engine.begin() as conn:
@@ -95,9 +103,12 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
         labels = {}
         for q in queries:
             sim = cosine(vecs[q.lower()], pv)
-            label, conf, why = esci_label(sim, ctx.intents.get(q, {}), ctx.entities, pdp_low, th)
+            intent = ctx.intents.get(q, {})
+            label, conf, why = esci_label(sim, intent, ctx.entities, pdp_low, th)
             labels[q] = {"esci_label": label, "confidence": round(conf, 3), "rationale": why,
-                         "cosine_similarity": round(sim, 4)}
+                         "cosine_similarity": round(sim, 4),
+                         "material_conflict": any(c.startswith("material:")
+                                                  for c in _conflicts(intent, ctx.entities, pdp_low))}
         result = score([dict(g) for g in gold], labels)
         for r in result["rows"]:
             r["intent"] = ctx.intents.get(r["search_query"], {})
