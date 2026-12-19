@@ -76,3 +76,43 @@ def test_qualified_exclusion_does_not_exclude_the_material():
     assert esci_label(0.9, {"product_type": "teething ring", "material": "wooden"}, ents, text, TH)[0] == "E"
     assert esci_label(0.9, {"product_type": "teether", "material": "plastic"}, ents, text, TH)[0] == "S"
     assert negated_in_text("plastic", text) and not negated_in_text("wood", text)
+
+
+# ---------------------------------------------------------------- owner-scale fit (intent_fit)
+from app.intent_fit import intent_fit  # noqa: E402
+
+LIVE_TEXT = ("wooden teether for babies | beechwood teething toy | no paint | hippotoys. no freezing needed. "
+             "teether + gentle rattle in one. for babies 3-12 months.")
+
+
+def fit(intent, esci="E"):
+    return intent_fit(intent, esci, FLOWER_ENTS, LIVE_TEXT, own_brand="HippoToys", country_of_origin="IN")[0]
+
+
+def test_fit_different_product_by_head_noun():
+    assert fit({"product_type": "teething necklace"}) == "N"
+    assert fit({"product_type": "teething gel"}) == "N"
+    assert fit({"product_type": "teething toy"}) == "E"
+    assert fit({"product_type": "teether"}) == "E"
+
+
+def test_fit_broad_shelf_is_substitute_but_core_kind_is_not():
+    assert fit({"product_type": "baby toys"}) == "S"
+    assert fit({"product_type": "toy", "is_gift": True}) == "S"
+    assert fit({"product_type": "teething toys"}) == "E"
+
+
+def test_fit_brands():
+    assert fit({"product_type": "teether", "brand": "Sophie la girafe"}) == "N"
+    assert fit({"product_type": "teether", "brand": "Hippo Toys"}) == "E"
+
+
+def test_fit_claims_against_listing_and_origin():
+    assert fit({"product_type": "teether", "claims": ["freezer safe"]}) == "N"
+    assert fit({"product_type": "toys", "claims": ["made in usa"]}) == "N"
+    assert fit({"product_type": "teether", "claims": ["lead free"]}) == "E"
+
+
+def test_fit_material_and_complement():
+    assert fit({"product_type": "teether", "material": "silicone"}, esci="S") == "N"
+    assert fit({"product_type": "clip", "complement_of": "teether"}, esci="C") == "N"

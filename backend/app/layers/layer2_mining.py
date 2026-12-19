@@ -141,7 +141,12 @@ def rule_intent(q: str) -> dict:
     attrs = [w for w in ["montessori", "freezer", "flower", "rattle", "bpa free", "sensory"] if w in n]
     return {"query": q, "product_type": ptype, "audience": aud, "material": mat,
             "occasion": "baby shower" if "shower" in n else None, "attributes": attrs,
-            "is_gift": gift, "complement_of": comp}
+            "is_gift": gift, "complement_of": comp, "brand": None, "claims": []}
+
+
+def intent_is_current(facets: dict) -> bool:
+    """Cached facets from before the brand/claims facets (19 Dec 2026) are asked again."""
+    return isinstance(facets, dict) and "brand" in facets and "claims" in facets
 
 
 async def run_layer2b(ctx: RunContext) -> None:
@@ -155,8 +160,8 @@ async def run_layer2b(ctx: RunContext) -> None:
     # 1) Redis (24h TTL)
     vals = await ctx.redis.mget([f"qi:{h}" for h in hashes.values()])
     for (q, h), v in zip(hashes.items(), vals):
-        if v:
-            found[q] = json.loads(v)
+        if v and intent_is_current(f := json.loads(v)):
+            found[q] = f
             redis_hits += 1
     # 2) Postgres cache
     missing = [q for q in queries if q not in found]
@@ -166,7 +171,7 @@ async def run_layer2b(ctx: RunContext) -> None:
                                          "WHERE query_hash = ANY(:hs)", hs=[hashes[q] for q in missing])
             by_hash = {r["query_hash"]: r["intent_facets"] for r in rows}
             for q in missing:
-                if hashes[q] in by_hash:
+                if hashes[q] in by_hash and intent_is_current(by_hash[hashes[q]]):
                     found[q] = by_hash[hashes[q]]
                     pg_hits += 1
             if by_hash:
