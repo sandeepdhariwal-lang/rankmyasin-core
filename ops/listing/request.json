@@ -1,1 +1,1 @@
-{"action": "backfill", "asins": ["B0DH4KZMP5","B0HKMRS71L","B0DH4HZN2Z","B0DH4K3G2B","B0DH4LSX6C"], "weeks": 7, "skip_weeks": 3, "spacing_s": 180}
+{"action": "get", "path": "/asins/B0DH4KZMP5/listing/attributes"}
