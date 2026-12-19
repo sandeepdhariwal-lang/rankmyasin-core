@@ -1,1 +1,1 @@
-{"action": "gold_eval", "asin": "B0DH4KZMP5", "note": "batches 1 and 2"}
+{"action": "get", "path": "/health", "note": "after PR 35"}
