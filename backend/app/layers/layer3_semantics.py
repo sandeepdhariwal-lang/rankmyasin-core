@@ -63,15 +63,43 @@ async def _embed_with_cache(ctx: RunContext, items: list[tuple[str, str, str]]) 
     return out
 
 
+# Words that describe quality, not what the product is made of ("natural rubber" is rubber).
+MATERIAL_QUALIFIERS = {"natural", "organic", "non", "nontoxic", "toxic", "bpa", "free", "eco", "friendly", "all",
+                       "pure", "solid", "real", "untreated", "unfinished", "food", "grade", "safe", "100"}
+WOOD_WORDS = {"wood", "wooden", "woods", "beechwood", "beech", "hardwood"}
+
+
+def material_roots(material: str) -> list[str]:
+    """The material words in a query's material facet, with qualifiers dropped and wood variants merged."""
+    words = [w for w in re.findall(r"[a-z0-9]+", material.lower()) if w not in MATERIAL_QUALIFIERS]
+    roots = []
+    for w in words:
+        r = "wood" if w in WOOD_WORDS else w
+        if r not in roots:
+            roots.append(r)
+    return roots
+
+
+def negated_in_text(root: str, text_low: str) -> bool:
+    """True when the listing says it is free of this material ("no plastic, paint or silicone", "BPA-free")."""
+    return bool(re.search(rf"\b(?:no|non|without|free of|free from)\b[^.;:|]{{0,60}}?\b{re.escape(root)}", text_low)
+                or re.search(rf"\b{re.escape(root)}[- ]free\b", text_low))
+
+
 def _conflicts(intent: dict, ents: dict, pdp_low: str) -> list[str]:
     """Attribute mismatches between the query intent and the product."""
     out = []
     mat = (intent.get("material") or "").lower()
     if mat:
-        ours = " ".join(m["name"].lower() for m in ents.get("materials", []))
-        root = "wood" if mat in ("wooden", "wood", "beechwood") else mat.split()[0]
-        if root not in ours and root not in pdp_low:
-            out.append(f"material:{mat}")
+        ours_list = [m["name"].lower() if isinstance(m, dict) else str(m).lower() for m in ents.get("materials", [])]
+        ours = " ".join("wood" if any(w in WOOD_WORDS for w in re.findall(r"[a-z]+", m)) else m for m in ours_list)
+        excluded = " ".join(str(e).lower() for e in ents.get("excluded_materials", []))
+        for root in material_roots(mat):
+            # A material the listing says it is free of ("no silicone") is a conflict even though the word appears.
+            if (root in excluded or negated_in_text(root, pdp_low)
+                    or (root not in ours and (ours_list or root not in pdp_low))):
+                out.append(f"material:{mat}")
+                break
     aud = intent.get("audience") or ""
     min_m = (ents.get("age_guidance") or {}).get("min_months")
     if m := re.match(r"(\d+)-(\d+) months", aud):
@@ -86,6 +114,9 @@ def esci_label(sim: float, intent: dict, ents: dict, pdp_low: str, th: dict) -> 
     if intent.get("complement_of"):
         return "C", 0.8, f"Query is for an accessory used with a {intent['complement_of']}."
     conflicts = _conflicts(intent, ents, pdp_low)
+    # Owner-judged gold set (19 Dec 2026): a teether in another material is not relevant, not a substitute.
+    if any(c.startswith("material:") for c in conflicts):
+        return "I", 0.8, "Irrelevant: " + ", ".join(conflicts) + "."
     ptype = intent.get("product_type")
     type_match = bool(ptype) and any(w in pdp_low for w in ptype.split() if len(w) > 3)
     if (type_match or sim >= th["E"]) and not conflicts:

@@ -121,7 +121,8 @@ def query_hash(q: str) -> str:
 
 COMPLEMENTS = {"clip": "teether", "strap": "teether", "holder": "pacifier", "case": "teether", "pouch": "teether"}
 PRODUCT_TYPES = ["teething ring", "teether", "teething toy", "rattle", "sensory toy", "baby toy"]
-MATERIAL_WORDS = ["wooden", "wood", "beechwood", "silicone", "bpa free", "organic", "natural"]
+MATERIAL_WORDS = ["natural rubber", "rubber", "leather", "stainless steel", "silicone", "plastic", "beechwood", "wooden",
+                  "wood", "bpa free", "organic", "natural"]
 
 
 def rule_intent(q: str) -> dict:

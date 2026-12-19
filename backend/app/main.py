@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hmac
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -599,6 +599,49 @@ async def create_intentgraph_run(asin: str):
             returning="run_id")
     return {"run_id": str(run_id), "asin": row["asin"], **{k: v for k, v in out.items() if k != "payload"},
             "intents": len(out["payload"]["intents"]), "fact_sheet_version": sheet["version"] if sheet else None}
+
+
+class GoldItem(BaseModel):
+    search_query: str = Field(min_length=1, max_length=300)
+    fit: Literal["E", "S", "N"]
+    need: Literal["mat", "age", "safe", "gift", "use", "shape"] | None = None
+    note: str | None = None
+
+
+class GoldBody(BaseModel):
+    batch: int = Field(ge=1, le=999)
+    judged_by: str = Field(min_length=1)
+    judged_at: datetime
+    items: list[GoldItem] = Field(min_length=1, max_length=200)
+
+
+@app.post("/asins/{asin}/gold", status_code=201, dependencies=[Depends(require_token)])
+async def save_gold(asin: str, body: GoldBody):
+    """Save the owner's judgments of real search queries. A query judged again keeps the newest judgment."""
+    row = await _own_asin_row(asin)
+    async with app.state.engine.begin() as conn:
+        for i in body.items:
+            await insert(conn, "gold_judgments", {
+                "tenant_id": app.state.tenant_id, "asin_id": row["asin_id"], "batch": body.batch,
+                "search_query": i.search_query, "fit": i.fit, "need": i.need, "judged_by": body.judged_by,
+                "judged_at": body.judged_at, "note": i.note},
+                on_conflict="ON CONFLICT (asin_id, search_query) DO UPDATE SET batch=EXCLUDED.batch, "
+                            "fit=EXCLUDED.fit, need=EXCLUDED.need, judged_by=EXCLUDED.judged_by, "
+                            "judged_at=EXCLUDED.judged_at, note=EXCLUDED.note")
+    return {"asin": row["asin"], "batch": body.batch, "saved": len(body.items)}
+
+
+@app.post("/asins/{asin}/gold/eval", status_code=201, dependencies=[Depends(require_token)])
+async def gold_eval(asin: str):
+    """Label the gold queries with the engine on the live listing and report agreement. Read-only on Amazon."""
+    from app.gold_eval import run_gold_eval
+    row = await _own_asin_row(asin)
+    pusher = _pusher()
+    try:
+        found = await pusher.find(row["asin"])
+        return await run_gold_eval(app.state.engine, app.state.redis, row["asin"], found)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
 
 
 class BackfillBody(BaseModel):
