@@ -144,7 +144,8 @@ INTENT_SYSTEM = """You label Amazon search queries with shopper-intent facets. F
 "claims": [str] (product claims the shopper requires, in plain words, e.g. "made in usa", "freezer safe",
 "lead free", "organic"; empty if none)}.
 product_type is the thing the shopper wants to buy, including its head noun ("teething necklace", "teething
-tablets", "baby toys").
+tablets", "baby toys"). material is the material named OR clearly implied by a well-known product name (e.g. a
+"sophie giraffe" teether is natural rubber); null when neither.
 Return {"intents": [...]} in the same order as the input."""
 
 RUFUS_SYSTEM = """You simulate Amazon Rufus answering shopper questions about one product using ONLY the provided PDP
