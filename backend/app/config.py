@@ -1,6 +1,7 @@
 """Runtime configuration (Pydantic Settings, read from env / .env)."""
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -50,6 +51,9 @@ class Settings(BaseSettings):
     CORE_GATEWAY_TOKEN: SecretStr | None = None  # dedicated server-to-server token for the Cloudflare Worker
     CRAWLBASE_TOKEN: SecretStr | None = None  # authorized SERP acquisition provider
     ENVIRONMENT: Literal["development", "production"] = "development"
+    # Which process this is (start.sh reads the same variable). "tracker" is the RankMyASIN
+    # rank tracker + crawler service: it must not hold the SP-API app's credentials (D-016).
+    SERVICE_ROLE: Literal["web", "worker", "beat", "tracker"] = "web"
     CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["https://app.rankmyasin.com"])
 
     # --- pipeline tuning ---
@@ -90,10 +94,36 @@ class Settings(BaseSettings):
         return all([self.SP_API_CLIENT_ID, self.SP_API_CLIENT_SECRET, self.SP_API_REFRESH_TOKEN,
                     self.SP_API_SELLER_ID])
 
+    def sp_api_credentials_present(self) -> list[str]:
+        """Names of SP-API credential variables set in this process (any non-empty value)."""
+        return [name for name in SP_API_CREDENTIAL_VARS
+                if (v := getattr(self, name)) is not None and v.get_secret_value().strip()]
 
-@lru_cache
-def get_settings() -> Settings:
-    s = Settings()  # type: ignore[call-arg]
+    @property
+    def crawler_configured(self) -> bool:
+        return bool(self.CRAWLBASE_TOKEN and self.CRAWLBASE_TOKEN.get_secret_value().strip())
+
+
+SP_API_CREDENTIAL_VARS = ("SP_API_CLIENT_ID", "SP_API_CLIENT_SECRET", "SP_API_REFRESH_TOKEN", "SP_API_SELLER_ID")
+# Variables the python-amazon-sp-api library reads straight from the environment.
+SP_API_LIBRARY_ENV_VARS = ("LWA_APP_ID", "LWA_CLIENT_SECRET", "SP_API_ACCESS_KEY", "SP_API_SECRET_KEY",
+                           "SP_API_ROLE_ARN")
+
+
+def check_settings(s: Settings) -> None:
+    """Startup rules. Raises RuntimeError when the configuration is unsafe for this process."""
+    if s.SERVICE_ROLE == "tracker":
+        # D-016: the crawler service never holds the private SP-API app's credentials.
+        present = s.sp_api_credentials_present() + [
+            name for name in SP_API_LIBRARY_ENV_VARS if os.environ.get(name, "").strip()]
+        if present:
+            raise RuntimeError("SERVICE_ROLE=tracker must not have SP-API credentials (D-016); "
+                               "remove these variables from the tracker service: " + ", ".join(present))
+        if s.INGEST_MODE == "sp_api":
+            raise RuntimeError("SERVICE_ROLE=tracker cannot use INGEST_MODE=sp_api (D-016)")
+        if s.ENVIRONMENT == "production" and not (s.CORE_GATEWAY_TOKEN and s.CORE_GATEWAY_TOKEN.get_secret_value().strip()):
+            raise RuntimeError("ENVIRONMENT=production requires CORE_GATEWAY_TOKEN on the tracker service")
+        return
     if s.LLM_MODE == "live" and not s.GEMINI_API_KEY:
         raise RuntimeError("LLM_MODE=live requires GEMINI_API_KEY")
     if s.INGEST_MODE == "sp_api" and not s.sp_api_ready:
@@ -101,4 +131,10 @@ def get_settings() -> Settings:
                            "SP_API_REFRESH_TOKEN and SP_API_SELLER_ID")
     if s.ENVIRONMENT == "production" and not s.API_TOKEN:
         raise RuntimeError("ENVIRONMENT=production requires API_TOKEN")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()  # type: ignore[call-arg]
+    check_settings(s)
     return s

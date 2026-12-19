@@ -32,7 +32,7 @@ Evidence is checked in code, not trusted: COSMO quotes and Rufus evidence must a
 - `INGEST_MODE=sp_api` (production): listing text from the **Listings Items API** (looked up by ASIN, no SKU mapping needed), plus the weekly SQP and Sales and Traffic reports. Requires `SP_API_CLIENT_ID`, `SP_API_CLIENT_SECRET`, `SP_API_REFRESH_TOKEN` and `SP_API_SELLER_ID` (your Merchant Token), and the Product Listing and Brand Analytics roles.
 - `INGEST_MODE=manual` (testing before SP-API): runs use listing text your team submits with `POST /asins/{asin}/listing`. There is no SQP data, so query intent, ESCI, FAPAT and the brand graph stay empty, and the rewrite step is skipped, because the zero-regression check has no search terms to protect.
 
-The backend never fetches amazon.com pages. All Amazon data comes from SP-API.
+IntentGraph (the `web`, `worker` and `beat` services) takes all Amazon data from SP-API. The only exception is the RankMyASIN rank feed, which comes from a crawler (Crawlbase) under decision D-016 and belongs on the separate `tracker` service below.
 
 ## Internal Phase 1 Quiet Rank Tracker
 
@@ -45,6 +45,15 @@ The internal beta tracker is separate from the listing-analysis pipeline. It acc
 - The deterministic status classifier marks paying_twice after three consecutive days where both placements are top five; slipping reflects a four-position 7-day median deterioration or an organic placement below page one while sponsored remains active. A Top-10 organic placement falling below page one sets the mid-week alert flag.
 - The importer accepts at most two complete sequential pages and requires an explicit organic or sponsored label for every result.
 - The import ledger keeps provenance (manual_import or authorized_provider) and the import checksum. Synthetic QA and legacy-unverified rows never enter user rank history.
+
+### Rank tracker service and tokens (D-016)
+
+Two guardrails keep the crawler apart from the private SP-API app:
+
+- **Separate service.** `SERVICE_ROLE=tracker` runs `app.tracker_main`: only `/health` and the `/track/...` routes, including `POST /track/provider/collect` (Crawlbase). It imports no IntentGraph, listing-push or SP-API code, and it refuses to start if any SP-API credential is in its environment (`SP_API_CLIENT_ID`, `SP_API_CLIENT_SECRET`, `SP_API_REFRESH_TOKEN`, `SP_API_SELLER_ID`, `LWA_APP_ID`, `LWA_CLIENT_SECRET`, `SP_API_ACCESS_KEY`, `SP_API_SECRET_KEY`, `SP_API_ROLE_ARN`) or `INGEST_MODE=sp_api`. In production it needs `CORE_GATEWAY_TOKEN`, and it accepts only that token. `CRAWLBASE_TOKEN`, `CRAWLBASE_JAVASCRIPT_TOKEN` and `CRAWLBASE_JAVASCRIPT_FALLBACK` go on this service only. The `web` service logs an error at startup while it still holds `CRAWLBASE_TOKEN` next to SP-API credentials.
+- **Scoped gateway token.** `CORE_GATEWAY_TOKEN` (the Cloudflare Worker's server-to-server token) opens only the `/track/...` routes. Every IntentGraph and ops route, such as `/listing-changes/{id}/approve`, accepts only `API_TOKEN`.
+
+Railway setup for the tracker service: create a service from this repo with Root Directory `backend`, `SERVICE_ROLE=tracker`, healthcheck `/health` (the default `railway.toml`), and only these variables: `DATABASE_URL`, `REDIS_URL`, `ENVIRONMENT`, `CORE_GATEWAY_TOKEN`, the `CRAWLBASE_*` variables, and optionally `INTERNAL_BETA_MAX_ASINS` and `CORS_ORIGINS`. Do not use project-wide shared variables for SP-API credentials, or they reach this service too. Then point the Worker's rank calls at the tracker service and remove the `CRAWLBASE_*` variables from `web`.
 
 The database migration 20261218140000_phase1_dual_rank_observations.sql adds sponsored-result depth and per-ASIN sponsored rank persistence. Apply it before deploying this code version.
 
@@ -63,12 +72,12 @@ pytest -q tests
 ## Deploy on Railway
 1. Create a project from this repo and add the **Redis** plugin.
 2. Create three services from the same repo. In each one set **Settings > Source > Root Directory = `backend`** (the code lives in `backend/`; without this Railway can't find the Dockerfile).
-   Set `SERVICE_ROLE` on each: `web`, `worker`, `beat` (run exactly one beat).
+   Set `SERVICE_ROLE` on each: `web`, `worker`, `beat` (run exactly one beat). The RankMyASIN rank tracker runs as a fourth service, `tracker`; see "Rank tracker service and tokens" above.
    For `worker` and `beat`, set **Settings > Config-as-code > Railway config file = `/backend/railway.worker.toml`** so they don't get the web `/health` check.
 3. Set the shared variables from `.env.example`. Use `REDIS_URL=${{Redis.REDIS_URL}}`. In production set `ENVIRONMENT=production` and a long random `API_TOKEN`.
 4. Give only `web` a public domain. The healthcheck is `/health`.
 
-## API (all except `/health` need `Authorization: Bearer $API_TOKEN`)
+## API (all except `/health` need `Authorization: Bearer $API_TOKEN`; `/track/...` routes also accept `CORE_GATEWAY_TOKEN`)
 In `/docs`, click **Authorize** (top right) and paste the token on its own, without the word Bearer.
 - `GET /health`: checks the DB and Redis.
 - `GET /asins`: monitored ASINs with their last run and readiness score.
