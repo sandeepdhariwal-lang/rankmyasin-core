@@ -10,6 +10,8 @@ on top of it, and every rule reads only the query's intent facets and the listin
   5. a claim the listing contradicts ("no freezing needed" vs "freezer", origin IN vs "made in usa") -> N
   6. a claim neither the listing nor the fact sheet supports ("organic", "no drop") -> S
   7. another wood (maple vs beech), or a baby-mouth object in our material (wooden pacifier) -> S
+  7b. a rattle search (our second function), or a plain toy search with no material, age or claim
+      ("teething toys", "baby chew toys") -> S
   8. a broad or gift search (toys, gifts, essentials) -> S
   9. otherwise the ESCI label (E, S; I -> N)
 """
@@ -29,6 +31,11 @@ MOUTH_OBJECTS = {"pacifier", "pacifiers", "paci", "spoon", "spoons", "soother", 
 # Quality words that need no proof on their own; "organic" is a certification, so it is a claim.
 GENERIC_QUALITY = (MATERIAL_QUALIFIERS - {"organic"}) | {"safe", "made", "in", "proof", "friendly", "for", "the",
                                                          "a", "and", "with", "baby", "babies"}
+# Flower is a teether first and a rattle second, so a rattle search is a substitute (owner, 20 Dec 2026).
+SECOND_FUNCTION_HEADS = {"rattle", "rattles"}
+# "teething toys", "baby chew toys": a plain toy shelf with no material, age or claim is a substitute.
+PLAIN_TOY_WORDS = {"teething", "chew", "baby", "toy", "toys"}
+AGE_RE = re.compile(r"\d|month|newborn|infant|toddler")
 ORIGIN_WORDS = {"usa": "US", "us": "US", "america": "US", "american": "US", "india": "IN", "china": "CN",
                 "germany": "DE", "uk": "GB", "europe": "EU"}
 
@@ -98,6 +105,12 @@ def intent_fit(intent: dict, esci: str, ents: dict, pdp_low: str, own_brand: str
             unsupported = claim
     if unsupported:
         return "S", f"claim '{unsupported}' is not on the listing or fact sheet"
+    if head in SECOND_FUNCTION_HEADS and not set(words) & {"teether", "teethers", "teething"}:
+        return "S", "rattle is this product's second function"
+    if (head in {"toy", "toys"} and set(words) <= PLAIN_TOY_WORDS and not intent.get("material")
+            and not intent.get("claims") and not intent.get("attributes")
+            and not AGE_RE.search(f"{intent.get('query') or ''} {intent.get('audience') or ''}".lower())):
+        return "S", "plain toy search with no material, age or claim"
     if (head in BROAD_HEADS and not has_core) or intent.get("is_gift"):
         return "S", "broad or gift search"
     return {"E": "E", "S": "S", "C": "N", "I": "N"}[esci], f"ESCI {esci}"
