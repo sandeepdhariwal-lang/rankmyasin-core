@@ -1,10 +1,13 @@
 {
-  "action": "gold_save",
-  "http_status": 201,
-  "request_commit": "51de3d811a571f6a67ec81b303050cf428e707a2",
+  "action": "get",
+  "http_status": 200,
+  "request_commit": "f9161336e0587b9cea4f16ce08dfa23e7df800cd",
   "response": {
-    "asin": "B0DH4KZMP5",
-    "batch": 1,
-    "saved": 1
+    "status": "ok",
+    "db": true,
+    "redis": true,
+    "llm_mode": "live",
+    "ingest_mode": "sp_api",
+    "commit": "206380d0418d6f5f62f83064effe52165fa3ec71"
   }
 }
