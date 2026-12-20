@@ -96,14 +96,14 @@ def fit(intent, esci="E", facts=FACTS):
 def test_fit_different_product_by_head_noun():
     assert fit({"product_type": "teething necklace"}) == "N"
     assert fit({"product_type": "teething gel"}) == "N"
-    assert fit({"product_type": "teething toy"}) == "E"
+    assert fit({"product_type": "teething toy", "material": "wood"}) == "E"
     assert fit({"product_type": "teether"}) == "E"
 
 
 def test_fit_broad_shelf_is_substitute_but_core_kind_is_not():
     assert fit({"product_type": "baby toys"}) == "S"
     assert fit({"product_type": "toy", "is_gift": True}) == "S"
-    assert fit({"product_type": "teething toys"}) == "E"
+    assert fit({"product_type": "teething toys", "audience": "6-12 months"}) == "E"
 
 
 def test_fit_brands():
@@ -144,3 +144,21 @@ def test_fit_other_brand_stays_not_relevant_even_in_wood():
 
 def test_fit_implied_material_conflict():
     assert fit({"product_type": "teether", "material": "silicone"}, esci="E") == "N"
+
+
+def test_fit_rattle_is_second_function():
+    assert fit({"product_type": "rattle", "material": "wood"}) == "S"
+    assert fit({"product_type": "wooden rattle", "material": "wood"}) == "S"
+    assert fit({"product_type": "rattles", "audience": "0-6 months"}) == "S"
+    assert fit({"product_type": "rattle", "material": "silicone"}, esci="S") == "N"
+    assert fit({"product_type": "teether rattle"}) == "E"
+
+
+def test_fit_plain_toy_search_is_substitute():
+    assert fit({"query": "teething toys", "product_type": "teething toys", "audience": "baby"}) == "S"
+    assert fit({"query": "baby chew toys", "product_type": "chew toys", "audience": "baby"}) == "S"
+    assert fit({"query": "teething toys 3-6 months+", "product_type": "teething toys",
+                "audience": "3-6 months+"}) == "E"
+    assert fit({"query": "wooden teething toys", "product_type": "wooden teething toys", "material": "wood"}) == "E"
+    assert fit({"query": "baby teether toys", "product_type": "teether toys", "audience": "baby"}) == "E"
+    assert fit({"query": "natural teething toys", "product_type": "teething toys", "claims": ["natural"]}) == "E"
