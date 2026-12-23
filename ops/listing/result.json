@@ -1,20 +1,9 @@
 {
-  "action": "backfill",
+  "action": "learning_run",
   "http_status": 202,
-  "request_commit": "d57c0c11fabe1a3187f2ed47dc6c087c0bbdcacd",
+  "request_commit": "2de2671689b60956e169fdcabaea5c013276d234",
   "response": {
-    "asins": [
-      "B0DH4HZN2Z",
-      "B0DH4K3G2B",
-      "B0DH4KZMP5",
-      "B0DH4LSX6C",
-      "B0HKMRS71L"
-    ],
-    "weeks": [
-      "2026-12-13"
-    ],
-    "tasks": {
-      "2026-12-13": "ffb94a01-e0b8-4aa3-b407-79184bb0f58d"
-    }
+    "asin": "B0DH4KZMP5",
+    "task_id": "3728688f-2782-45f2-87ee-d88146e8f9c0"
   }
 }
