@@ -330,6 +330,44 @@ class ListingChangeBody(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
+class ListingCheckBody(BaseModel):
+    proposed: dict = Field(default_factory=dict, description="text fields, as for a listing change")
+    attributes: dict = Field(default_factory=dict, description="structured attributes: name -> list of values")
+    claims: list[Claim] = Field(default_factory=list)
+
+
+@app.post("/asins/{asin}/listing/check", dependencies=[Depends(require_token)])
+async def check_listing_change(asin: str, body: ListingCheckBody):
+    """Check only: Amazon's VALIDATION_PREVIEW of a proposed edit, with the truth gate's verdict for the text
+    fields. Nothing is stored, nothing goes live, and it never opens a change, so a running test stays clean."""
+    from app.listing_push import build_attribute_patches, build_patches, changed_fields, diff, validate_proposed
+    problems = [p for p in validate_proposed(body.proposed) if p != "nothing to change"] if body.proposed else []
+    row = await _own_asin_row(asin)
+    pusher = _pusher()
+    try:
+        found = await pusher.find(row["asin"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    patches = build_patches(body.proposed, found["current"], pusher.marketplace_id) if body.proposed else []
+    attr_patches, bad = build_attribute_patches(body.attributes, found["attributes"], pusher.marketplace_id)
+    problems += bad
+    if problems:
+        raise HTTPException(422, problems)
+    if not patches and not attr_patches:
+        raise HTTPException(409, "the live listing already has these values; nothing to check")
+    async with app.state.engine.begin() as conn:
+        sheet = await _current_fact_sheet(conn, row["asin_id"])
+    truth = truth_gate(changed_fields(patches), body.claims, sheet["line_keys"] if sheet else None) if patches else []
+    preview = await pusher.patch(found["sku"], found["product_type"], patches + attr_patches, preview=True)
+    before = {p["path"].rsplit("/", 1)[-1]: found["attributes"].get(p["path"].rsplit("/", 1)[-1]) for p in attr_patches}
+    return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"], "stored": False,
+            "amazon_preview_status": preview["status"], "issues": preview["issues"], "truth_blocks": truth,
+            "diff": diff(body.proposed, found["current"]) if body.proposed else [],
+            "attribute_diff": [{"attribute": p["path"].rsplit("/", 1)[-1],
+                                "before": before[p["path"].rsplit("/", 1)[-1]], "after": p["value"]}
+                               for p in attr_patches]}
+
+
 async def _current_fact_sheet(conn, asin_id) -> dict | None:
     sheet = await fetch_one(conn, """SELECT fact_sheet_id, version, version_hash FROM public.seller_fact_sheets
                                      WHERE asin_id=:a AND tenant_id=:t AND is_current""", a=asin_id, t=app.state.tenant_id)

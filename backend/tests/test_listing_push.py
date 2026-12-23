@@ -117,3 +117,20 @@ def test_patch_reports_amazon_400_as_issues():
     res = asyncio.run(p.patch("SKU", "TEETHER", [], preview=True))
     assert res["status"] == "ERROR" and lp.has_errors(res["issues"])
     assert res["issues"][0]["message"] == "bad attribute"
+
+
+def test_attribute_patches_build_text_and_object_values_and_skip_unchanged():
+    live = _attrs(size="3.3 x 2.1 x 0.75 inches", pattern="Solid")
+    attrs = {"size": ["3.94 x 3.15 x 0.79 inches"], "pattern": ["Solid"],
+             "item_package_weight": [{"unit": "grams", "value": 75}]}
+    ops, bad = lp.build_attribute_patches(attrs, live, MP)
+    assert not bad
+    paths = [o["path"] for o in ops]
+    assert paths == ["/attributes/size", "/attributes/item_package_weight"]  # pattern unchanged
+    assert ops[0]["value"] == [{"value": "3.94 x 3.15 x 0.79 inches", "language_tag": "en_US", "marketplace_id": MP}]
+    assert ops[1]["value"] == [{"unit": "grams", "value": 75, "marketplace_id": MP}]
+
+
+def test_attribute_patches_reject_unknown_or_empty():
+    ops, bad = lp.build_attribute_patches({"item_name": ["x"], "theme": []}, {}, MP)
+    assert not ops and len(bad) == 2
