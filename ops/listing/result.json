@@ -1,33 +1,698 @@
 {
-  "action": "live",
+  "action": "get",
   "http_status": 200,
-  "request_commit": "83b47418b1c3902bd35e89a607802d622d7245d9",
+  "request_commit": "83b8f3f462ffbe32f3e9dbafc656b55d51d22df3",
   "response": {
     "asin": "B0DH4KZMP5",
     "sku": "B0DH4KZMP5_SKU",
     "product_type": "TEETHER",
-    "skus_for_asin": [
-      "B0DH4KZMP5_SKU"
-    ],
-    "current": {
-      "title": "Wooden Teether for Babies | Beechwood Teething Toy | No Paint | HippoToys",
-      "bullets": [
-        "REAL WOOD TEETHER - Solid beechwood with no paint, plastic or silicone. Smooth rounded petals give little mouths natural surfaces to chew during teething. For babies 3-12 months.",
-        "TEETHER + GENTLE RATTLE IN ONE - A walnut wood piece, permanently fixed, sits over a wooden pocket that holds the rattle, with no loose parts. Wood all the way through. No batteries, no electronic sounds.",
-        "EASY TO GRASP FLOWER SHAPE - Four petal openings give small hands different ways to hold and turn it. Lightweight at 60 g, and a petal opening fits a pacifier clip or strap, so it stays within reach on the go.",
-        "MONTESSORI-STYLE, PLASTIC-FREE - A calm, natural wooden toy instead of bright plastic. Simple materials, real grain and no paint, in the Montessori and Waldorf spirit.",
-        "A GIFT GRANDPARENTS LOVE TO GIVE - A natural wooden gift for a new grandchild, baby showers and first-year milestones, for babies from 3 months. Arrives in simple, plastic-free recyclable paper packaging, ready to give.",
-        "SAFETY TESTED: Tested to the ASTM F963 toy safety standard and CPSIA requirements by a third-party lab. Solid beechwood with no paint, for babies from 3 months.",
-        "EASY CARE, NATURAL WOOD - Unsealed real wood, so there is no coating to peel. Wipe with a soft damp cloth and air dry; do not soak, boil or put in the dishwasher. No freezing needed. Now and then, rub in a little food-grade oil or beeswax to keep the wood smooth. Inspect before each use."
+    "attributes": {
+      "supplier_declared_material_regulation": [
+        {
+          "value": "not_applicable",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
       ],
-      "description": "Real wood has a character of its own. It doesn't need to be made interesting.\n\nThe HIPPO TOYS Flower Teether is made from solid beechwood, chosen for its smooth feel, natural grain and warm texture. We don't cover it with bright colours or artificial coatings. We simply shape the wood for little hands and mouths.\n\nFour petal-shaped openings give babies different places to hold, turn and explore as their grasp develops. The rounded wooden edges offer surfaces for mouthing during the teething stage. Give it a shake, and the gentle rattle adds another simple discovery: movement creates sound.\n\nNo plastic. No paint. No batteries. Just real wood, natural texture and a gentle sound—all in one simple toy for baby's first year.\n\nReal Wood Teether. Real Wood Rattle. One simple first toy.",
-      "backend_keywords": "rings gum gums chewer infant  unpainted tactile birthday boy girl toddler unisex teeth mordedor madera bebe dentition",
-      "item_highlights": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, 3-12 Months",
-      "age_range_description": "Baby 3 to 12 months",
+      "skip_offer": [
+        {
+          "value": false,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "fulfillment_availability": [
+        {
+          "fulfillment_channel_code": "DEFAULT_EU",
+          "quantity": 0
+        },
+        {
+          "fulfillment_channel_code": "AMAZON_NA"
+        },
+        {
+          "fulfillment_channel_code": "AMAZON_AU"
+        },
+        {
+          "fulfillment_channel_code": "DEFAULT",
+          "quantity": 0
+        },
+        {
+          "fulfillment_channel_code": "DEFAULT_AU",
+          "quantity": 0
+        }
+      ],
+      "item_weight": [
+        {
+          "unit": "grams",
+          "value": 60.0,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "age_range_description": [
+        {
+          "value": "Baby 3 to 12 months",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "manufacturer_maximum_age": [
+        {
+          "value": 12.0,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "bullet_point": [
+        {
+          "value": "REAL WOOD TEETHER - Solid beechwood with no paint, plastic or silicone. Smooth rounded petals give little mouths natural surfaces to chew during teething. For babies 3-12 months.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "TEETHER + GENTLE RATTLE IN ONE - A walnut wood piece, permanently fixed, sits over a wooden pocket that holds the rattle, with no loose parts. Wood all the way through. No batteries, no electronic sounds.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "EASY TO GRASP FLOWER SHAPE - Four petal openings give small hands different ways to hold and turn it. Lightweight at 60 g, and a petal opening fits a pacifier clip or strap, so it stays within reach on the go.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "MONTESSORI-STYLE, PLASTIC-FREE - A calm, natural wooden toy instead of bright plastic. Simple materials, real grain and no paint, in the Montessori and Waldorf spirit.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "A GIFT GRANDPARENTS LOVE TO GIVE - A natural wooden gift for a new grandchild, baby showers and first-year milestones, for babies from 3 months. Arrives in simple, plastic-free recyclable paper packaging, ready to give.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "SAFETY TESTED: Tested to the ASTM F963 toy safety standard and CPSIA requirements by a third-party lab. Solid beechwood with no paint, for babies from 3 months.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "EASY CARE, NATURAL WOOD - Unsealed real wood, so there is no coating to peel. Wipe with a soft damp cloth and air dry; do not soak, boil or put in the dishwasher. No freezing needed. Now and then, rub in a little food-grade oil or beeswax to keep the wood smooth. Inspect before each use.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_package_quantity": [
+        {
+          "value": 1,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "material_type_free": [
+        {
+          "language_tag": "en_US",
+          "value": "Plastic Free",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Toxic Paint Free",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Treated wood Free",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Synthetic Free",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Harmful Adhesives Free",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_dimensions": [
+        {
+          "height": {
+            "unit": "centimeters",
+            "value": 2.0
+          },
+          "length": {
+            "unit": "centimeters",
+            "value": 10.0
+          },
+          "width": {
+            "unit": "centimeters",
+            "value": 8.0
+          },
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "subject_keyword": [
+        {
+          "language_tag": "en_US",
+          "value": "flower teether baby rattle",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "infant teething toy",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "sensory grasping toy",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "first year baby toy",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "natural Montessori Waldorf toy",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "product_description": [
+        {
+          "language_tag": "en_US",
+          "value": "Real wood has a character of its own. It doesn't need to be made interesting.\n\nThe HIPPO TOYS Flower Teether is made from solid beechwood, chosen for its smooth feel, natural grain and warm texture. We don't cover it with bright colours or artificial coatings. We simply shape the wood for little hands and mouths.\n\nFour petal-shaped openings give babies different places to hold, turn and explore as their grasp develops. The rounded wooden edges offer surfaces for mouthing during the teething stage. Give it a shake, and the gentle rattle adds another simple discovery: movement creates sound.\n\nNo plastic. No paint. No batteries. Just real wood, natural texture and a gentle sound—all in one simple toy for baby's first year.\n\nReal Wood Teether. Real Wood Rattle. One simple first toy.",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "brand": [
+        {
+          "language_tag": "en_US",
+          "value": "HIPPO TOYS",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "is_expiration_dated_product": [
+        {
+          "value": false,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "generic_keyword": [
+        {
+          "language_tag": "en_US",
+          "value": "rings gum gums chewer infant  unpainted tactile birthday boy girl toddler unisex teeth mordedor madera bebe dentition",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "cpsia_cautionary_statement": [
+        {
+          "value": "no_warning_applicable",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "country_of_origin": [
+        {
+          "value": "IN",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_form": [
+        {
+          "language_tag": "en_US",
+          "value": "Four Petal Flower Shape",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_type_keyword": [
+        {
+          "value": "baby-teether-toys",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "number_of_items": [
+        {
+          "value": 1,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "condition_type": [
+        {
+          "value": "new_new",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_package_dimensions": [
+        {
+          "height": {
+            "unit": "IN",
+            "value": 0.01
+          },
+          "length": {
+            "unit": "IN",
+            "value": 0.4
+          },
+          "width": {
+            "unit": "IN",
+            "value": 0.3
+          },
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "size": [
+        {
+          "language_tag": "en_US",
+          "value": "3.3 × 2.1 × 0.75 inches",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_thickness": [
+        {
+          "decimal_value": ".75",
+          "unit": "inches",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "part_number": [
+        {
+          "value": "B0DH4KZMP5_SKU",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "title_differentiation": [
+        {
+          "value": "Beechwood Montessori Teething Toy, Chew Toy & Gentle Rattle, Easy-Grasp Teething Ring, 3-12 Months",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "color": [
+        {
+          "language_tag": "en_US",
+          "standardized_values": [
+            "Natural Wood Shades"
+          ],
+          "value": "Flower",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "variation_theme": [
+        {
+          "name": "COLOR"
+        }
+      ],
+      "pattern": [
+        {
+          "language_tag": "en_US",
+          "value": "Blossom",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_package_weight": [
+        {
+          "unit": "pounds",
+          "value": 0.11,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "educational_objective": [
+        {
+          "language_tag": "en_US",
+          "value": "Skill Development",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "manufacturer": [
+        {
+          "language_tag": "en_US",
+          "value": "HippoToys",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "number_of_boxes": [
+        {
+          "value": 1,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "recommended_browse_nodes": [
+        {
+          "value": "1378181031",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "material_composition": [
+        {
+          "language_tag": "en_US",
+          "value": "Natural Wood: 100%",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "theme": [
+        {
+          "language_tag": "en_US",
+          "value": "Eco-Friendly and Safe",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Sensory and Developmental",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Teething Relief",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Handcrafted Durability",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Soothing Rattle Sounds",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Perfect Size for Little Hands",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Versatile Play Options",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Timeless Design",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Gift for Special Occasions",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Supports Montessori and Waldorf Learning",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "supplier_declared_dg_hz_regulation": [
+        {
+          "value": "not_applicable",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "number_of_packs": [
+        {
+          "value": 1,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "special_feature": [
+        {
+          "language_tag": "en_US",
+          "value": "Made from solid, unfinished beechwood, preserving the natural grain, warmth and character of real wood.",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "No plastic, paint or artificial coatings—left natural so little hands and mouths experience real wood.",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Four petal-shaped openings give little hands multiple natural ways to grasp, hold, turn and explore.",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "A gentle built-in rattle responds when shaken, letting baby discover the simple connection between movement and sound.",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Two simple experiences in one: smooth wooden surfaces to mouth and chew, plus a gentle rattle to shake and explore.",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "manufacturer_minimum_age": [
+        {
+          "value": 3.0,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "is_heat_sensitive": [
+        {
+          "value": false,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "item_name": [
+        {
+          "language_tag": "en_US",
+          "value": "Wooden Teether for Babies | Beechwood Teething Toy | No Paint | HippoToys",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "merchant_shipping_group": [
+        {
+          "value": "legacy-template-id",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "list_price": [
+        {
+          "currency": "USD",
+          "value": 21.99,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "batteries_required": [
+        {
+          "value": false,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "merchant_suggested_asin": [
+        {
+          "value": "B0DH4KZMP5",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "target_audience_keyword": [
+        {
+          "language_tag": "en_US",
+          "value": "Infants, Babies, Baby Boys, Baby Girls, Unisex Children",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "material": [
+        {
+          "language_tag": "en_US",
+          "value": "Beech Wood",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "language_tag": "en_US",
+          "value": "Walnut Wood",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
       "care_instructions": [
-        "Wipe Clean Only: Gently clean with a soft, damp cloth and air dry. Do not soak, submerge or boil.",
-        "Avoid Harsh Cleaners: Do not use bleach, disinfectants or abrasive cleaning products on the wood.",
-        "Care for the Wood: Now and then, rub in a little food-grade oil or beeswax to keep the wood smooth."
+        {
+          "value": "Wipe Clean Only: Gently clean with a soft, damp cloth and air dry. Do not soak, submerge or boil.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "Avoid Harsh Cleaners: Do not use bleach, disinfectants or abrasive cleaning products on the wood.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "value": "Care for the Wood: Now and then, rub in a little food-grade oil or beeswax to keep the wood smooth.",
+          "language_tag": "en_US",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "unit_count": [
+        {
+          "type": {
+            "language_tag": "en_US",
+            "value": "Count"
+          },
+          "value": 1.0,
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_4": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/511vYeCWvEL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_2": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/61o75hxa5+L.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "main_product_image_locator": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/81h4kUJi-tL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_3": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/51gzr7PktxL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_8": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/61g3UwQGFaL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_1": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/616jCkJuR5L.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_6": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/61j6-L5IbyL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_7": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/61IOO4NONPL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "swatch_product_image_locator": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/81ndAs0LSlL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "other_product_image_locator_5": [
+        {
+          "media_location": "https://m.media-amazon.com/images/I/61QFcekt-VL.jpg",
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "purchasable_offer": [
+        {
+          "currency": "USD",
+          "start_at": {
+            "value": "2024-09-21T12:54:21.265Z"
+          },
+          "end_at": {
+            "value": null
+          },
+          "audience": "ALL",
+          "minimum_seller_allowed_price": [
+            {
+              "schedule": [
+                {
+                  "value_with_tax": 9.99
+                }
+              ]
+            }
+          ],
+          "maximum_seller_allowed_price": [
+            {
+              "schedule": [
+                {
+                  "value_with_tax": 24.99
+                }
+              ]
+            }
+          ],
+          "discounted_price": [
+            {
+              "schedule": [
+                {
+                  "end_at": "2027-03-31T07:00:00.000Z",
+                  "start_at": "2026-03-31T07:00:00.000Z",
+                  "value_with_tax": 15.99
+                }
+              ]
+            }
+          ],
+          "our_price": [
+            {
+              "schedule": [
+                {
+                  "value_with_tax": 21.99
+                }
+              ]
+            }
+          ],
+          "map_price": [
+            {
+              "schedule": [
+                {
+                  "value_with_tax": 9.99
+                }
+              ]
+            }
+          ],
+          "marketplace_id": "ATVPDKIKX0DER"
+        },
+        {
+          "currency": "USD",
+          "audience": "B2B",
+          "our_price": [
+            {
+              "schedule": [
+                {
+                  "value_with_tax": 17.99
+                }
+              ]
+            }
+          ],
+          "quantity_discount_plan": [
+            {
+              "schedule": [
+                {
+                  "discount_type": "fixed",
+                  "levels": [
+                    {
+                      "lower_bound": 5,
+                      "value": 16.99
+                    },
+                    {
+                      "lower_bound": 10,
+                      "value": 15.99
+                    },
+                    {
+                      "lower_bound": 15,
+                      "value": 14.99
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "marketplace_id": "ATVPDKIKX0DER"
+        }
+      ],
+      "parentage_level": [
+        {
+          "marketplace_id": "ATVPDKIKX0DER",
+          "value": "child"
+        }
+      ],
+      "child_parent_sku_relationship": [
+        {
+          "marketplace_id": "ATVPDKIKX0DER",
+          "child_relationship_type": "variation",
+          "parent_sku": "Teether_Parent"
+        }
       ]
     }
   }
