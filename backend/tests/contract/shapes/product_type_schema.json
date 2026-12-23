@@ -1,0 +1,813 @@
+{
+ "$schema": "https://schemas.amazon.com/selling-partners/definitions/product-types/meta-schema/v1",
+ "$id": "https://schemas.amazon.com/selling-partners/definitions/product-types/schema/v1/TEETHER",
+ "$defs": {
+  "marketplace_id": {
+   "default": "ATVPDKIKX0DER",
+   "editable": false,
+   "hidden": true,
+   "type": "string",
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "string",
+     "enum": [
+      "ATVPDKIKX0DER"
+     ]
+    }
+   ]
+  },
+  "language_tag": {
+   "default": "en_US",
+   "editable": false,
+   "hidden": true,
+   "type": "string",
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "string",
+     "enum": [
+      "en_US"
+     ]
+    }
+   ]
+  }
+ },
+ "type": "object",
+ "required": [
+  "brand",
+  "bullet_point",
+  "country_of_origin",
+  "item_name",
+  "product_description",
+  "supplier_declared_dg_hz_regulation"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "item_name": {
+   "title": "Title",
+   "description": "Provide a title for the item that may be customer facing",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Item Name",
+      "description": "Provide a title for the item that may be customer facing",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 200
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "title_differentiation": {
+   "title": "Item Highlight",
+   "description": "Provide product features or benefit driven phrases, not a full sentence. Information will appear only when the item name is under 75 characters. Do not repeat information already in the item name.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Item Highlight",
+      "description": "Provide product features or benefit driven phrases, not a full sentence. Information will appear only when the item name is under 75 characters. Do not repeat information already in the item name.",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "maxLength": 125
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "brand": {
+   "title": "Brand",
+   "description": "An alphanumeric string up to 100 characters",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Brand Name",
+      "description": "Provide the brand name of the product",
+      "editable": false,
+      "hidden": false,
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "Acme"
+        ]
+       }
+      ]
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "product_description": {
+   "title": "Product Description",
+   "description": "An alphanumeric string up to 2000 characters.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Product Description",
+      "description": "Provide a text description of the product. This information will appear in paragraph form on the detail page of your product. Include unique product features, product line details, and product specifications. Do not use all caps.",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "maxUtf8ByteLength": 20000
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "bullet_point": {
+   "title": "bullet-point",
+   "description": "An alphanumeric string up to 500 characters per bullet point.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 10,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Bullet Point",
+      "description": "Brief descriptive text, called out via a bullet point, regarding a specific aspect of the product. These display directly under or next to your product photo, it is useful to put interesting information in these fields. Do NOT use all caps or abbreviations. Please do NOT use for fabric content, care instructions or country as these are populated in different fields.",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 600
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "generic_keyword": {
+   "title": "Search Terms",
+   "description": "Provide specific search terms to help customers find your product.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1000,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Generic Keyword",
+      "description": "Provide any terms that may be relevant to customer searches. No repetition, no competitor brand names or ASINs.",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 500,
+      "maxUtf8ByteLength": 2000
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "size": {
+   "title": "Size",
+   "description": "An alphanumeric string; 1 character minimum in length and 50 characters maximum in length.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Size",
+      "description": "Provide the size of the item",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "maxLength": 50,
+      "maxUtf8ByteLength": 2000
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "material": {
+   "title": "Material Type",
+   "description": "Select from the list of valid values.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 14,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Material",
+      "description": "Specify the primary materials used for manufacturing the item",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "maxUtf8ByteLength": 2000,
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "Acrylonitrile Butadiene Styrene",
+         "Bamboo",
+         "Beech Wood",
+         "Cotton",
+         "Ethylene Vinyl Acetate",
+         "Leather",
+         "Linen",
+         "Maple",
+         "Nylon",
+         "Plastic",
+         "Polycarbonate",
+         "Polyester"
+        ]
+       }
+      ]
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "item_form": {
+   "title": "Item Form",
+   "description": "Provide the shape or design of the item, the way it looks or is structured, to help soothe a baby's gums.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 4,
+   "selectors": [
+    "marketplace_id",
+    "language_tag"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "language_tag",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Item Form",
+      "description": "Provide the physical shape or configuration of the teether, indicating how it is designed for an infant to hold or use during teething.",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "maxLength": 1100,
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "string",
+        "enum": [
+         "Bib",
+         "Bracelet",
+         "Brush",
+         "Glove",
+         "Necklace",
+         "Toy"
+        ]
+       }
+      ]
+     },
+     "language_tag": {
+      "$ref": "#/$defs/language_tag"
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "country_of_origin": {
+   "title": "Country of Origin",
+   "description": "Choose from the list of valid Values.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Country of Origin",
+      "description": "Select the product's country of origin",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "enum": [
+       "AF",
+       "AX",
+       "AL",
+       "DZ",
+       "AS",
+       "AD",
+       "AO",
+       "AI",
+       "AQ",
+       "AG",
+       "AR",
+       "AM"
+      ]
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "parentage_level": {
+   "title": "Parentage Level",
+   "description": "Specify whether a SKU is a parent or child",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Parentage Level",
+      "description": "Specify whether a SKU is a parent or child",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "enum": [
+       "child",
+       "parent"
+      ]
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "child_parent_sku_relationship": {
+   "title": "Child Parent Sku Relationship",
+   "description": "The attribute indicates the Child Parent Sku Relationship of the product",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "child_relationship_type"
+    ],
+    "properties": {
+     "child_relationship_type": {
+      "title": "Child Relationship Type",
+      "description": "The relationship that the child has to the parent",
+      "editable": false,
+      "hidden": true,
+      "type": "string",
+      "enum": [
+       "variation"
+      ]
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     },
+     "parent_sku": {
+      "title": "Parent SKU",
+      "description": "The SKU of the parent item",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "minUtf8ByteLength": 1,
+      "maxUtf8ByteLength": 40
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "variation_theme": {
+   "title": "Variation Theme",
+   "description": "Specify the variation theme that the product will use. The theme's attributes must be populated for all items in the grouping.",
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "title": "Variation Theme Name",
+      "description": "Specify the variation theme that the product will use. The theme's attributes must be populated for all items in the grouping.",
+      "$lifecycle": {
+       "enumDeprecated": [
+        "COLOR/STYLE/NUMBER_OF_ITEMS",
+        "COLOR_NAME",
+        "COLOR_NAME/CONFIGURATION",
+        "COLOR_NAME/ITEM_SHAPE",
+        "COLOR_NAME/PATTERN_NAME",
+        "COLOR_NAME/SIZE_NAME",
+        "COLOR_NAME/SIZE_NAME/STYLE_NAME",
+        "COLOR_NAME/STYLE_NAME",
+        "CONFIGURATION",
+        "EDITION",
+        "FLAVOR_NAME",
+        "FLAVOR_NAME/SIZE_NAME",
+        "ITEM_PACKAGE_QUANTITY",
+        "ITEM_PACKAGE_QUANTITY/SIZE",
+        "ITEM_SHAPE/COLOR",
+        "ITEM_SHAPE/SIZE_NAME",
+        "MODEL",
+        "PATTERN",
+        "PATTERN_NAME",
+        "PATTERN_NAME/STYLE_NAME",
+        "SIZE/COLOR",
+        "SIZE/UNIT_COUNT",
+        "SIZE_NAME",
+        "SIZE_NAME/COLOR_NAME",
+        "SIZE_NAME/PATTERN_NAME",
+        "SIZE_NAME/STYLE_NAME",
+        "SIZE_NAME/STYLE_NAME/COLOR_NAME",
+        "SIZE_NAME/UNIT_COUNT",
+        "STYLE/NUMBER_OF_ITEMS",
+        "STYLE_NAME",
+        "STYLE_NAME/COLOR_NAME",
+        "STYLE_NAME/PATTERN_NAME",
+        "STYLE_NAME/SIZE_NAME",
+        "STYLE_NAME/SIZE_NAME/COLOR_NAME"
+       ]
+      },
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "enum": [
+       "COLOR",
+       "COLOR/FLAVOR",
+       "COLOR/ITEM_SHAPE",
+       "COLOR/ITEM_SHAPE/NUMBER_OF_ITEMS",
+       "COLOR/ITEM_SHAPE/SET_NAME",
+       "COLOR/ITEM_SHAPE/SIZE",
+       "COLOR/LETTER_CHARACTER",
+       "COLOR/NUMBER_OF_ITEMS",
+       "COLOR/ORIENTATION",
+       "COLOR/SET_NAME",
+       "COLOR/SIZE",
+       "COLOR/SIZE/NUMBER_OF_ITEMS"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "item_package_weight": {
+   "title": "Package Weight",
+   "description": "A number with up to 10 digits to the left of the decimal point and 2 digits to the right of the decimal point. Cannot contain commas. Cannot contain commas.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1,
+   "selectors": [
+    "marketplace_id"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "unit",
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Package Weight",
+      "description": "This attribute represents the weight of the item plus the packaging. If your item is shipped to the customer in multiple packages, enter the dimensions of the heaviest package",
+      "editable": true,
+      "hidden": false,
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "minimum": 0,
+      "maximum": 1000000000.0
+     },
+     "unit": {
+      "title": "Package Weight Unit",
+      "description": "Select the unit of measure for Package Weight. If a value is provided for Package Weight, you must also enter the corresponding unit.",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "enum": [
+       "grams",
+       "hundredths_pounds",
+       "kilograms",
+       "milligrams",
+       "ounces",
+       "pounds",
+       "tons"
+      ]
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "supplier_declared_dg_hz_regulation": {
+   "title": "Dangerous Goods Regulations",
+   "description": "Provide the regulations that apply to the item if it is classified as a dangerous good, hazardous material, substance, or waste.",
+   "type": "array",
+   "minItems": 1,
+   "minUniqueItems": 1,
+   "maxUniqueItems": 1000,
+   "selectors": [
+    "marketplace_id"
+   ],
+   "items": {
+    "type": "object",
+    "required": [
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "title": "Dangerous Goods Regulations",
+      "description": "Provide the regulations that apply to the item if it is classified as a dangerous good, hazardous material, substance, or waste.",
+      "editable": true,
+      "hidden": false,
+      "type": "string",
+      "enum": [
+       "ghs",
+       "not_applicable",
+       "other",
+       "storage",
+       "transportation",
+       "unknown",
+       "waste"
+      ]
+     },
+     "marketplace_id": {
+      "$ref": "#/$defs/marketplace_id"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "not": {
+     "required": [
+      "parentage_level"
+     ],
+     "properties": {
+      "parentage_level": {
+       "contains": {
+        "required": [
+         "value"
+        ],
+        "properties": {
+         "value": {
+          "enum": [
+           "child"
+          ]
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "child_parent_sku_relationship": {
+      "items": {
+       "not": {
+        "required": [
+         "parent_sku"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "required": [
+     "parentage_level"
+    ],
+    "properties": {
+     "parentage_level": {
+      "contains": {
+       "required": [
+        "value"
+       ],
+       "properties": {
+        "value": {
+         "enum": [
+          "child"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "child_parent_sku_relationship": {
+      "items": {
+       "required": [
+        "parent_sku"
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "required": [
+     "parentage_level"
+    ],
+    "properties": {
+     "parentage_level": {
+      "items": {
+       "required": [
+        "value"
+       ]
+      }
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "child_parent_sku_relationship",
+     "variation_theme"
+    ]
+   }
+  }
+ ]
+}

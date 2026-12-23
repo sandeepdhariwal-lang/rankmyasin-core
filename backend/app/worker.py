@@ -29,6 +29,10 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
     timezone=s.BEAT_TIMEZONE, enable_utc=True,
     beat_schedule={
+        "schema-check-monday": {
+            "task": "intentgraph.refresh_schemas",
+            "schedule": crontab(day_of_week="mon", hour=s.SCHEMA_CHECK_HOUR, minute=0),
+        },
         "weekly-delta-monday": {
             "task": "intentgraph.run_weekly_delta_all",
             "schedule": crontab(day_of_week="mon", hour=s.BEAT_HOUR, minute=s.BEAT_MINUTE),
@@ -144,6 +148,30 @@ def learning_loop_all() -> list[str]:
         learning_step.delay(a, True)
     log.info("queued the learning loop for %d ASINs", len(asins))
     return asins
+
+
+async def _refresh_schemas() -> dict:
+    from app.listing_push import ListingPusher
+    from app.schema_cache import refresh_all
+    engine = make_engine(null_pool=True)
+    try:
+        async with engine.begin() as conn:
+            rows = await fetch_all(conn, """SELECT a.asin, a.tenant_id FROM public.asins a JOIN public.tenants t USING (tenant_id)
+                                            WHERE t.brand_name=:b AND t.is_active AND a.is_monitored AND NOT a.is_competitor
+                                            ORDER BY a.asin""", b=s.TENANT_BRAND)
+        if not rows:
+            return {"product_types": [], "failed": []}
+        return await refresh_all(engine, rows[0]["tenant_id"], ListingPusher(s), [r["asin"] for r in rows])
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(name="intentgraph.refresh_schemas", soft_time_limit=1500, time_limit=1800)
+def refresh_schemas() -> dict:
+    """Compare Amazon's schema for each of our product types with the stored one. Read-only on Amazon."""
+    if s.INGEST_MODE != "sp_api":
+        return {"status": "skipped", "reason": "needs INGEST_MODE=sp_api"}
+    return asyncio.run(_refresh_schemas())
 
 
 async def _backfill_week(asins: list[str], week_start: str) -> dict:

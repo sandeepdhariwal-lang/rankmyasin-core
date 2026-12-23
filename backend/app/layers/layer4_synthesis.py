@@ -252,6 +252,31 @@ def fixture_rewrite(pdp: dict, protected: list[dict], missing_hint: list[str], e
                  "reason": "R11/R17 and zero-regression"}]}
 
 
+async def _amazon_rules(ctx: RunContext) -> tuple[dict | None, list[dict]]:
+    """The stored schema and rejected phrases for this listing. A rewrite still runs without them."""
+    from app.schema_cache import cached_schema, load_phrases
+    mp = ctx.settings.MARKETPLACE_ID
+    try:
+        return (await cached_schema(ctx.engine, ctx.tenant_id, mp, ctx.pdp.get("product_type")),
+                await load_phrases(ctx.engine, ctx.tenant_id, mp))
+    except Exception:
+        log.exception("4C: Amazon's rules could not be loaded; drafting with the linter only")
+        return None, []
+
+
+def amazon_rule_errors(rw: dict, pdp: dict, schema: dict | None, phrases: list[dict], marketplace_id: str) -> list[dict]:
+    """What Amazon would reject in a drafted rewrite, in the shape the next attempt's prompt uses."""
+    from app.draft_checks import check_draft
+    from app.listing_push import build_patches
+    fields = ("title", "item_highlights", "bullets", "description", "backend_keywords")
+    proposed = {k: rw[k] for k in fields if rw.get(k)}
+    current = {k: pdp.get(k) for k in fields}
+    found = check_draft(proposed=proposed, current=current, patches=build_patches(proposed, current, marketplace_id),
+                        live_attrs=None, schema=schema, phrases=phrases, policy=False)
+    return [{"rule": f["code"], "message": f"{f['field']}: {f['message']}", "evidence": f["evidence"]}
+            for f in found if f["severity"] == "error"]
+
+
 async def run_layer4c(ctx: RunContext) -> None:
     protected = protected_keywords(ctx)
     if not protected:
@@ -269,6 +294,7 @@ async def run_layer4c(ctx: RunContext) -> None:
             "friction_fixes": [c.get("recommended_pdp_fix") for c in ctx.friction if c.get("recommended_pdp_fix")]}
     missing: list[str] = []
     prev_lint: list[dict] = []
+    schema, phrases = await _amazon_rules(ctx)
     for attempt in range(1, ctx.settings.REWRITE_MAX_ATTEMPTS + 1):
         prompt = json.dumps({
             "source_listing": {k: ctx.pdp.get(k) for k in ("title", "bullets", "description", "backend_keywords", "a_plus_text")},
@@ -287,6 +313,7 @@ async def run_layer4c(ctx: RunContext) -> None:
                                                                      "description", "backend_keywords")}})
         lint_errors = [{"rule": l.rule_code, "message": l.message, "evidence": l.evidence}
                        for l in new_lint if not l.passed and l.severity == "error"]
+        lint_errors += amazon_rule_errors(rw, ctx.pdp, schema, phrases, ctx.settings.MARKETPLACE_ID)
         ok = pct == 100.0 and not lint_errors
         log.info("4C attempt %d: retention %.1f%% missing=%s lint_errors=%d", attempt, pct, missing, len(lint_errors))
         if ok:

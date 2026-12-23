@@ -91,6 +91,14 @@ In `/docs`, click **Authorize** (top right) and paste the token on its own, with
 
 CORS allows `https://app.rankmyasin.com` (set `CORS_ORIGINS`). The bearer token is a server-to-server secret, so don't ship it in browser JavaScript. Call the API from your app's server, or add Supabase Auth JWT checks later.
 
+## Early rule checks (`app/draft_checks.py`, `app/schema_cache.py`)
+They catch what Amazon would reject or ignore while a fix is still being drafted. Amazon's `VALIDATION_PREVIEW` stays the only gate: these checks report, they never block a preview or a push.
+- **Sources:** Amazon's own schema for the product type (missing attributes, lengths, bytes, counts, fixed values, conditional rules), wording Amazon has already rejected on this account (code 100473), and our linter, for problems the draft introduces. `error` means Amazon would reject it; `warning` means Amazon would accept the edit but ignore the value, or the rule is ours.
+- **Where they run:** `POST /asins/{asin}/listing/lint` on its own, inside `/listing/check` and `/listing/changes` (as `early_checks`), and in the layer 4C rewrite, whose next attempt is told what to fix.
+- **Learning:** each preview's rejected phrases go to `amazon_rejected_phrases`, so new wording gets past these checks at most once. `compared_with_amazon` lists what they missed and what Amazon didn't report.
+- **Schema cache:** `product_type_schemas` keeps one row per version. Every Monday at `SCHEMA_CHECK_HOUR` (07:00 IST) the worker compares each product type we sell with Amazon's current schema. `GET /schema-changes` shows what changed and which listings it affects.
+- `python -m scripts.schema_smoke` tests all of it on a local database with a stand-in for Amazon.
+
 ## Learning loop (`app/learning_loop.py`)
 Every Monday at `LEARNING_HOUR` (11:00 IST), for each own ASIN that has owner judgments:
 1. **Pick** 20 searches nobody has judged, from the last 10 loaded SQP weeks. Half are random (the fair test) and half are where the engine is least sure.

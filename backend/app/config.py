@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     BEAT_TIMEZONE: str = "Asia/Kolkata"
     BEAT_HOUR: int = 8
     BEAT_MINUTE: int = 0
+    SCHEMA_CHECK_HOUR: int = 7              # Mondays, before the weekly run drafts anything
 
     # --- learning loop (app/learning_loop.py) ---
     LEARNING_ENABLED: bool = True
