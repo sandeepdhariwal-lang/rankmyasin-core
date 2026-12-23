@@ -82,6 +82,12 @@ class Settings(BaseSettings):
     BEAT_HOUR: int = 8
     BEAT_MINUTE: int = 0
 
+    # --- learning loop (app/learning_loop.py) ---
+    LEARNING_ENABLED: bool = True
+    LEARNING_HOUR: int = 11                 # Mondays, after the weekly run has loaded the new SQP week
+    LEARNING_BATCH_SIZE: int = 20           # searches the owner judges per week
+    LEARNING_BUDGET_USD: float = 0.25       # LLM spend allowed for each labelling or scoring step
+
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
     def _split_origins(cls, v):

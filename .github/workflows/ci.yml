@@ -95,6 +95,9 @@ jobs:
       - name: Pipeline smoke test (fixture mode)
         run: python -m scripts.smoke_test B0DH4KZMP5
 
+      - name: Learning loop smoke test (fixture mode)
+        run: python -m scripts.learning_smoke B0DH4KZMP5
+
       - name: Free report smoke test (fixture mode)
         run: python -m scripts.free_smoke B0DH4KZMP5
 
