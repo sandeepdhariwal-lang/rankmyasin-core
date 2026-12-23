@@ -29,13 +29,13 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
     timezone=s.BEAT_TIMEZONE, enable_utc=True,
     beat_schedule={
-        "weekly-delta-monday": {
+        "weekly-delta": {
             "task": "intentgraph.run_weekly_delta_all",
-            "schedule": crontab(day_of_week="mon", hour=s.BEAT_HOUR, minute=s.BEAT_MINUTE),
+            "schedule": crontab(day_of_week=s.BEAT_DAY, hour=s.BEAT_HOUR, minute=s.BEAT_MINUTE),
         },
-        "learning-loop-monday": {
+        "learning-loop": {
             "task": "intentgraph.learning_loop_all",
-            "schedule": crontab(day_of_week="mon", hour=s.LEARNING_HOUR, minute=0),
+            "schedule": crontab(day_of_week=s.BEAT_DAY, hour=s.LEARNING_HOUR, minute=0),
         },
     },
 )

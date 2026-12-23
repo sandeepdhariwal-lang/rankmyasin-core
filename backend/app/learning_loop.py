@@ -1,6 +1,6 @@
 """The weekly learning loop: IntentGraph's version of how a language model is trained.
 
-  data        the searches shoppers really typed (SQP, loaded every Monday by the weekly run)
+  data        the searches shoppers really typed (SQP, loaded every Wednesday by the weekly run)
   predict     the engine labels a new batch E/S/N, and those answers are frozen before anyone judges it
   label       the brand owner judges the same searches
   test        frozen answers against the owner's: a fair score, because the engine had not seen the answers
