@@ -86,6 +86,8 @@ In `/docs`, click **Authorize** (top right) and paste the token on its own, with
 - `GET /asins/{asin}/audit-report`: everything from the latest completed run.
 - `POST /asins/{asin}/listing?trigger=true`, body `{"title", "bullets": [...], "description", "backend_keywords", "a_plus_text", "price_usd"}`: saves listing text for manual mode, and queues a full run if `trigger=true`. Submitting identical text again reuses the same snapshot.
 - `POST /rewrites/{rewrite_id}/approve`, body `{"approved_by": "name"}`: refuses rewrites that failed the regression check.
+- `GET /asins/{asin}/learning`: the learning loop's open batch and the result of each scored one.
+- `POST /asins/{asin}/learning/run`: runs one loop step now. The first call on an ASIN enrols it.
 
 CORS allows `https://app.rankmyasin.com` (set `CORS_ORIGINS`). The bearer token is a server-to-server secret, so don't ship it in browser JavaScript. Call the API from your app's server, or add Supabase Auth JWT checks later.
 
@@ -96,6 +98,17 @@ They catch what Amazon would reject or ignore while a fix is still being drafted
 - **Learning:** each preview's rejected phrases go to `amazon_rejected_phrases`, so new wording gets past these checks at most once. `compared_with_amazon` lists what they missed and what Amazon didn't report.
 - **Schema cache:** `product_type_schemas` keeps one row per version. Every Monday at `SCHEMA_CHECK_HOUR` (07:00 IST) the worker compares each product type we sell with Amazon's current schema. `GET /schema-changes` shows what changed and which listings it affects.
 - `python -m scripts.schema_smoke` tests all of it on a local database with a stand-in for Amazon.
+
+## Learning loop (`app/learning_loop.py`)
+Every Monday at `LEARNING_HOUR` (11:00 IST), for each own ASIN that has owner judgments:
+1. **Pick** 20 searches nobody has judged, from the last 10 loaded SQP weeks. Half are random (the fair test) and half are where the engine is least sure.
+2. **Predict**: the engine labels them E/S/N and the answers are frozen in `learning_cycles`. The report hides them until the batch is scored.
+3. **Label**: the owner judges the batch, saved with `POST /asins/{asin}/gold`. No new batch opens while one is waiting.
+4. **Score**, as soon as 80% of the batch is judged: the fair test with its 95% range, the whole gold set on today's engine, and any search it used to get right and now gets wrong.
+5. **To fix**: the current misses, grouped by the rule behind them. Rule changes are made in a pull request, not by the loop.
+6. **Outcomes**: for each pushed listing change whose freeze has ended, click and purchase share before and after, against own ASINs that were never changed. With under 2 full weeks or 30 clicks a side, it's marked not readable.
+
+It only reads from Amazon, never sets an experiment's verdict, and stops a step that passes `LEARNING_BUDGET_USD` (USD 0.25). `LEARNING_ENABLED=false` turns the schedule off.
 
 ## Database
 Migrations now live in `supabase/migrations/`, and that folder is the source of truth for the schema. The five files after the baseline are the exact statements recorded in intentgraph-prod's migration history, so their timestamps match production.

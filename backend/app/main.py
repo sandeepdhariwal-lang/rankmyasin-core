@@ -734,7 +734,14 @@ async def save_gold(asin: str, body: GoldBody):
                 on_conflict="ON CONFLICT (asin_id, search_query) DO UPDATE SET batch=EXCLUDED.batch, "
                             "fit=EXCLUDED.fit, need=EXCLUDED.need, judged_by=EXCLUDED.judged_by, "
                             "judged_at=EXCLUDED.judged_at, note=EXCLUDED.note")
-    return {"asin": row["asin"], "batch": body.batch, "saved": len(body.items)}
+    out = {"asin": row["asin"], "batch": body.batch, "saved": len(body.items)}
+    if s.LEARNING_ENABLED:
+        try:  # new judgments may complete the open learning batch; the judgments are saved either way
+            from app.worker import learning_step
+            out["learning_task_id"] = learning_step.delay(row["asin"], False).id
+        except Exception:
+            logging.getLogger("app.main").exception("could not queue the learning step for %s", row["asin"])
+    return out
 
 
 @app.post("/asins/{asin}/gold/eval", status_code=201, dependencies=[Depends(require_token)])
@@ -748,6 +755,23 @@ async def gold_eval(asin: str):
         return await run_gold_eval(app.state.engine, app.state.redis, row["asin"], found)
     except LookupError as e:
         raise HTTPException(404, str(e))
+
+
+@app.get("/asins/{asin}/learning", dependencies=[Depends(require_token)])
+async def learning_report(asin: str):
+    """The learning loop so far: the open batch waiting for judgments, and the score of each finished one."""
+    from app.learning_loop import report
+    row = await _own_asin_row(asin)
+    return await report(app.state.engine, row["asin_id"], row["asin"])
+
+
+@app.post("/asins/{asin}/learning/run", status_code=202, dependencies=[Depends(require_token)])
+async def learning_run(asin: str):
+    """Run one step now: score the open batch if it is judged, then open the next. Running it once on an ASIN
+    with no judgments yet enrols that ASIN. Read-only on Amazon."""
+    from app.worker import learning_step
+    row = await _own_asin_row(asin)
+    return {"asin": row["asin"], "task_id": learning_step.delay(row["asin"], True).id}
 
 
 class BackfillBody(BaseModel):
