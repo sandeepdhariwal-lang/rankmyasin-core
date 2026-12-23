@@ -86,6 +86,45 @@ def build_patches(proposed: dict, current: dict, marketplace_id: str, language: 
     return ops
 
 
+# Structured attributes a check-only preview may also send, beyond the text FIELDS above. A value is a list
+# whose items are plain text (sent with language and marketplace) or Amazon's own objects, e.g.
+# {"length": {"unit": "millimeters", "value": 109}, ...} for item_package_dimensions.
+CHECK_ATTRS = {"size", "theme", "material_type_free", "target_audience_keyword", "material", "item_shape",
+               "item_form", "pattern", "item_package_dimensions", "item_package_weight", "item_dimensions",
+               "item_weight", "item_thickness"}
+
+
+def _strip(v: dict) -> dict:
+    return {k: x for k, x in v.items() if k not in ("marketplace_id", "language_tag")}
+
+
+def build_attribute_patches(attributes: dict, live_attrs: dict, marketplace_id: str,
+                            language: str = "en_US") -> tuple[list[dict], list[str]]:
+    """Replace operations for structured attributes that actually change, and any problems with the request."""
+    ops, bad = [], []
+    for attr, values in attributes.items():
+        if attr not in CHECK_ATTRS:
+            bad.append(f"attribute '{attr}' is not checkable here (allowed: {', '.join(sorted(CHECK_ATTRS))})")
+            continue
+        if not isinstance(values, list) or not values:
+            bad.append(f"attribute '{attr}' must be a non-empty list")
+            continue
+        out = []
+        for v in values:
+            if isinstance(v, str) and v.strip():
+                out.append({"value": _norm(v), "language_tag": language, "marketplace_id": marketplace_id})
+            elif isinstance(v, dict) and v:
+                out.append({**v, "marketplace_id": marketplace_id})
+            else:
+                bad.append(f"attribute '{attr}' has an empty or unsupported value")
+                break
+        else:
+            live = [_strip(x) for x in live_attrs.get(attr) or [] if x.get("marketplace_id") in (None, marketplace_id)]
+            if [_strip(x) for x in out] != live:
+                ops.append({"op": "replace", "path": f"/attributes/{attr}", "value": out})
+    return ops, bad
+
+
 def changed_fields(patches: list[dict]) -> list[str]:
     """Our field names for the attributes a patch list replaces."""
     by_attr = {attr: k for k, (attr, _) in FIELDS.items()}

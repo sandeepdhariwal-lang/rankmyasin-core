@@ -13,6 +13,7 @@
 #   {"action": "backfill", "asins": ["..."], "weeks": 10}                load past SQP + Sales & Traffic weeks (read-only)
 #   {"action": "intentgraph", "asin": "..."}                             save an IntentGraph run (read-only on Amazon)
 #   {"action": "gold_save", "asin": "...", "batch": 1, "judged_by": "...", "judged_at": "...", "items": [...]}  owner judgments
+#   {"action": "check", "asin": "...", "proposed": {...}, "attributes": {...}}   Amazon validation only; stores nothing
 #   {"action": "gold_eval", "asin": "..."}                               engine vs owner on the gold set (read-only on Amazon)
 #   preview also takes "claims": [{field, text, line_keys, verdict, verdict_by}] for the truth gate
 # "approve" is the only action that changes the live listing. Commit it only on the seller's
@@ -62,6 +63,7 @@ jobs:
             case "$action" in
               live)     code=$(call GET "/asins/$(jq -r .asin "$req")/listing/live") ;;
               preview)  code=$(call POST "/asins/$(jq -r .asin "$req")/listing/changes" "$(jq -c '{proposed, note, claims: (.claims // [])}' "$req")") ;;
+              check)    code=$(call POST "/asins/$(jq -r .asin "$req")/listing/check" "$(jq -c '{proposed: (.proposed // {}), attributes: (.attributes // {}), claims: (.claims // [])}' "$req")") ;;   # Amazon validation only; stores nothing
               approve)  code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/approve" \
                                  "$(jq -c '{approved_by, confirm_asin}' "$req")") ;;
               get)      path=$(jq -r .path "$req")   # read-only GET of an API path
