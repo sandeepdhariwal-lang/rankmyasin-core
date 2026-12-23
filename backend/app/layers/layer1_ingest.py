@@ -245,6 +245,7 @@ def parse_listing_item(item: dict, marketplace_id: str) -> dict[str, Any]:
         "raw_attributes": {"sku": item.get("sku"), "asin": summary.get("asin"),
                            "status": summary.get("status"), **raw},
         "price_usd": price,
+        "product_type": summary.get("productType"),
     }
 
 

@@ -95,6 +95,9 @@ jobs:
       - name: Pipeline smoke test (fixture mode)
         run: python -m scripts.smoke_test B0DH4KZMP5
 
+      - name: Early rule checks smoke test (stand-in for Amazon)
+        run: python -m scripts.schema_smoke
+
       - name: Free report smoke test (fixture mode)
         run: python -m scripts.free_smoke B0DH4KZMP5
 

@@ -342,7 +342,9 @@ class ListingCheckBody(BaseModel):
 @app.post("/asins/{asin}/listing/check", dependencies=[Depends(require_token)])
 async def check_listing_change(asin: str, body: ListingCheckBody):
     """Check only: Amazon's VALIDATION_PREVIEW of a proposed edit, with the truth gate's verdict for the text
-    fields. Nothing is stored, nothing goes live, and it never opens a change, so a running test stays clean."""
+    fields. The edit isn't stored, nothing goes live, and it never opens a change, so a running test stays
+    clean. Only wording Amazon rejects is remembered, for the early checks."""
+    from app.schema_cache import early_checks, record_preview
     from app.listing_push import build_attribute_patches, build_patches, changed_fields, diff, validate_proposed
     problems = [p for p in validate_proposed(body.proposed) if p != "nothing to change"] if body.proposed else []
     row = await _own_asin_row(asin)
@@ -361,14 +363,46 @@ async def check_listing_change(asin: str, body: ListingCheckBody):
     async with app.state.engine.begin() as conn:
         sheet = await _current_fact_sheet(conn, row["asin_id"])
     truth = truth_gate(changed_fields(patches), body.claims, sheet["line_keys"] if sheet else None) if patches else []
+    early = await early_checks(app.state.engine, app.state.tenant_id, pusher, found, body.proposed, patches + attr_patches)
     preview = await pusher.patch(found["sku"], found["product_type"], patches + attr_patches, preview=True)
+    early = await record_preview(app.state.engine, app.state.tenant_id, pusher, early, preview["issues"])
     before = {p["path"].rsplit("/", 1)[-1]: found["attributes"].get(p["path"].rsplit("/", 1)[-1]) for p in attr_patches}
     return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"], "stored": False,
             "amazon_preview_status": preview["status"], "issues": preview["issues"], "truth_blocks": truth,
+            "early_checks": early,
             "diff": diff(body.proposed, found["current"]) if body.proposed else [],
             "attribute_diff": [{"attribute": p["path"].rsplit("/", 1)[-1],
                                 "before": before[p["path"].rsplit("/", 1)[-1]], "after": p["value"]}
                                for p in attr_patches]}
+
+
+@app.post("/asins/{asin}/listing/lint", dependencies=[Depends(require_token)])
+async def lint_listing_draft(asin: str, body: ListingCheckBody):
+    """Early checks while drafting: what Amazon would reject or ignore, from its product type schema and its past
+    rejections. Reads the live listing, sends Amazon nothing to validate, and stores no edit. Amazon's own
+    preview (/listing/check or /listing/changes) still decides."""
+    from app.listing_push import build_attribute_patches, build_patches, validate_proposed
+    from app.schema_cache import early_checks
+    problems = [p for p in validate_proposed(body.proposed) if p != "nothing to change"]
+    row = await _own_asin_row(asin)
+    pusher = _pusher()
+    try:
+        found = await pusher.find(row["asin"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    attr_patches, bad = build_attribute_patches(body.attributes, found["attributes"], pusher.marketplace_id)
+    if problems + bad:
+        raise HTTPException(422, problems + bad)
+    patches = build_patches(body.proposed, found["current"], pusher.marketplace_id) + attr_patches
+    early = await early_checks(app.state.engine, app.state.tenant_id, pusher, found, body.proposed, patches)
+    return {"asin": row["asin"], "product_type": found["product_type"], "changes": len(patches), **early}
+
+
+@app.get("/schema-changes", dependencies=[Depends(require_token)])
+async def schema_changes(limit: int = Query(50, ge=1, le=200)):
+    """What Amazon changed in the rules for our product types, and which of our listings each change affects."""
+    from app.schema_cache import schema_history
+    return {"versions": await schema_history(app.state.engine, app.state.tenant_id, limit)}
 
 
 async def _current_fact_sheet(conn, asin_id) -> dict | None:
@@ -399,6 +433,7 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
     learning) and never reaches Amazon's preview or the approval step."""
     from app.listing_push import (build_attribute_patches, build_patches, changed_fields, diff, has_errors,
                                   validate_proposed)
+    from app.schema_cache import early_checks, record_preview
     problems = validate_proposed(body.proposed) if body.proposed or not body.attributes else []
     if problems:
         raise HTTPException(422, problems)
@@ -432,7 +467,9 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
                                                                "experiment_status": "NOT_PUSHED"}, returning="change_id")
             await _insert_claims(conn, change_id, body.claims, base["fact_sheet_id"])
         raise HTTPException(422, {"change_id": str(change_id), "status": "truth_blocked", "blocks": blocks})
+    early = await early_checks(app.state.engine, app.state.tenant_id, pusher, found, body.proposed, patches)
     preview = await pusher.patch(found["sku"], found["product_type"], patches, preview=True)
+    early = await record_preview(app.state.engine, app.state.tenant_id, pusher, early, preview["issues"])
     status = "preview_failed" if has_errors(preview["issues"]) or preview["status"] == "INVALID" else "previewed"
     try:
         async with app.state.engine.begin() as conn:
@@ -447,7 +484,7 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
         raise
     return {"change_id": str(change_id), "status": status, "asin": row["asin"], "sku": found["sku"],
             "product_type": found["product_type"], "amazon_preview_status": preview["status"],
-            "issues": preview["issues"], "diff": diff(body.proposed, found["current"]),
+            "issues": preview["issues"], "early_checks": early, "diff": diff(body.proposed, found["current"]),
             "attribute_diff": [{"attribute": a, "before": found["attributes"].get(a), "after": v}
                                for a, v in body.attributes.items()],
             "fact_sheet_version": sheet["version"],
@@ -642,15 +679,15 @@ async def current_fact_sheet(asin: str):
 async def create_intentgraph_run(asin: str):
     """Run IntentGraph on the live listing and the loaded SQP, and save the output as JSON. Read-only on Amazon."""
     from app.intentgraph_run import ENGINE_RELEASE, build_run
-    from app.listing_push import product_type_definition as ptd
+    from app.schema_cache import get_schema
     row = await _own_asin_row(asin)
     pusher = _pusher()
     try:
         found = await pusher.find(row["asin"])
     except LookupError as e:
         raise HTTPException(404, str(e))
-    definition = await ptd(pusher, found["product_type"], "LISTING")
-    props = (definition.get("schema") or {}).get("properties") or {}
+    schema, _ = await get_schema(app.state.engine, app.state.tenant_id, pusher, found["product_type"])
+    props = schema.get("properties") or {}
     cur = found["current"]
     listing_text = " ".join([cur.get("title") or "", " ".join(cur.get("bullets") or []),
                              cur.get("item_highlights") or "", cur.get("description") or ""])

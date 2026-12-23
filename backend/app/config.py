@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     BEAT_TIMEZONE: str = "Asia/Kolkata"
     BEAT_HOUR: int = 8
     BEAT_MINUTE: int = 0
+    SCHEMA_CHECK_HOUR: int = 7              # Mondays, before the weekly run drafts anything
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
