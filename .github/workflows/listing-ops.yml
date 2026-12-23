@@ -15,6 +15,7 @@
 #   {"action": "gold_save", "asin": "...", "batch": 1, "judged_by": "...", "judged_at": "...", "items": [...]}  owner judgments
 #   {"action": "check", "asin": "...", "proposed": {...}, "attributes": {...}}   Amazon validation only; stores nothing
 #   {"action": "gold_eval", "asin": "..."}                               engine vs owner on the gold set (read-only on Amazon)
+#   {"action": "learning_run", "asin": "..."}                            score/open the learning batch (read-only on Amazon)
 #   preview also takes "claims": [{field, text, line_keys, verdict, verdict_by}] for the truth gate
 # "approve" is the only action that changes the live listing. Commit it only on the seller's
 # explicit approval of that change's previewed before/after.
@@ -72,6 +73,7 @@ jobs:
               intentgraph) code=$(call POST "/asins/$(jq -r .asin "$req")/intentgraph/runs") ;;      # read-only on Amazon
               gold_save) code=$(call POST "/asins/$(jq -r .asin "$req")/gold" "$(jq -c '{batch, judged_by, judged_at, items}' "$req")") ;;
               gold_eval) code=$(call POST "/asins/$(jq -r .asin "$req")/gold/eval") ;;              # read-only on Amazon
+              learning_run) code=$(call POST "/asins/$(jq -r .asin "$req")/learning/run") ;;       # read-only on Amazon
               fact_sheet) code=$(call POST "/asins/$(jq -r .asin "$req")/fact-sheets" "$(jq -c '{lines, confirmed_by, confirmed_at, open_questions: (.open_questions // [])}' "$req")") ;;   # new fact sheet version
               conclude) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/conclude" "$(jq -c '{verdict, concluded_by, note}' "$req")") ;;   # a person's verdict after the window
               readback) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/readback") ;;

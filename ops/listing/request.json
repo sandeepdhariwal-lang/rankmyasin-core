@@ -1,1 +1,1 @@
-{"action": "get", "path": "/health", "note": "after PR 39"}
+{"action":"backfill","asins":["B0DH4HZN2Z","B0DH4K3G2B","B0DH4KZMP5","B0DH4LSX6C","B0HKMRS71L"],"weeks":1,"skip_weeks":0,"spacing_s":0,"note":"week of 13 Dec"}
