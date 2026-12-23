@@ -1,9 +1,39 @@
 {
-  "action": "learning_run",
-  "http_status": 202,
-  "request_commit": "2de2671689b60956e169fdcabaea5c013276d234",
+  "action": "get",
+  "http_status": 200,
+  "request_commit": "dedd5786bab5a83b830cdff03f48214660244aaf",
   "response": {
-    "asin": "B0DH4KZMP5",
-    "task_id": "3728688f-2782-45f2-87ee-d88146e8f9c0"
+    "task_id": "3728688f-2782-45f2-87ee-d88146e8f9c0",
+    "state": "SUCCESS",
+    "result": {
+      "asin": "B0DH4KZMP5",
+      "scored": null,
+      "opened": {
+        "status": "opened",
+        "batch": 4,
+        "searches": [
+          "organic teething toys",
+          "realistic baby toys",
+          "wood teether",
+          "teething toy eco friendly",
+          "teething toy",
+          "organic wooden teething rings",
+          "wooden grasping toys for babies",
+          "dads wood toys",
+          "wood teethger",
+          "wooden infant toys",
+          "organic wooden teethers",
+          "all natural baby teething toys",
+          "wooden chew toy for babies",
+          "wood rattle",
+          "sweetooth ice cream teether",
+          "wooden baby rattles natural",
+          "natural wood baby rattle",
+          "unpainted wooden toys baby",
+          "wooden toys for 0-6 months",
+          "wooden baby rattle"
+        ]
+      }
+    }
   }
 }
