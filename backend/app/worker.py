@@ -33,6 +33,10 @@ celery_app.conf.update(
             "task": "intentgraph.run_weekly_delta_all",
             "schedule": crontab(day_of_week="mon", hour=s.BEAT_HOUR, minute=s.BEAT_MINUTE),
         },
+        "learning-loop-monday": {
+            "task": "intentgraph.learning_loop_all",
+            "schedule": crontab(day_of_week="mon", hour=s.LEARNING_HOUR, minute=0),
+        },
     },
 )
 app = celery_app  # `celery -A app.worker` finds this
@@ -97,6 +101,49 @@ def run_weekly_delta_all() -> list[str]:
         run_full_asin_pipeline.delay(aid, "phase2_weekly_delta", "cron")
     log.info("queued weekly delta for %d ASINs", len(ids))
     return ids
+
+
+async def _learning_step(asin: str, open_new: bool) -> dict:
+    from app.learning_loop import live_listing, run_step
+    engine = make_engine(null_pool=True)
+    redis = Redis.from_url(s.REDIS_URL)
+    lock = redis.lock(f"lock:learning:{asin}", timeout=1800, blocking=False)
+    try:
+        if not await lock.acquire():
+            return {"asin": asin, "status": "skipped_locked"}
+        try:
+            return await run_step(engine, redis, asin, lambda: live_listing(s, asin), open_new=open_new)
+        finally:
+            if await lock.owned():
+                await lock.release()
+    finally:
+        await redis.aclose()
+        await engine.dispose()
+
+
+@celery_app.task(name="intentgraph.learning_step", soft_time_limit=1500, time_limit=1800)
+def learning_step(asin: str, open_new: bool = False) -> dict:
+    return asyncio.run(_learning_step(asin, open_new))
+
+
+async def _learning_asins() -> list[str]:
+    from app.learning_loop import enrolled_asins
+    engine = make_engine(null_pool=True)
+    try:
+        return await enrolled_asins(engine, s.TENANT_BRAND)
+    finally:
+        await engine.dispose()
+
+
+@celery_app.task(name="intentgraph.learning_loop_all")
+def learning_loop_all() -> list[str]:
+    if not s.LEARNING_ENABLED:
+        return []
+    asins = asyncio.run(_learning_asins())
+    for a in asins:
+        learning_step.delay(a, True)
+    log.info("queued the learning loop for %d ASINs", len(asins))
+    return asins
 
 
 async def _backfill_week(asins: list[str], week_start: str) -> dict:

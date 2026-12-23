@@ -63,37 +63,31 @@ def score(gold: list[dict], labels: dict[str, dict]) -> dict[str, Any]:
             "confusion": dict(sorted(confusion.items())), "rows": rows}
 
 
-async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict) -> dict[str, Any]:
-    """live: {"current": {title, bullets, description, ...}, "attributes": raw listing attributes} from SP-API.
-    Runs the engine as it would run today on the live listing: entities (1C), intents (2B), ESCI (3A)."""
+async def label_queries(engine: AsyncEngine, redis: Redis, a: dict, live: dict, queries: list[str],
+                        run_mode: str = "gold_eval", budget_usd: float | None = None) -> dict[str, Any]:
+    """Label queries as the engine would today on the live listing: entities (1C), intents (2B), ESCI (3A), owner fit.
+
+    a: {asin_id, tenant_id, asin, brand_name}. live: {"current": {title, bullets, description, ...},
+    "attributes": raw listing attributes} from SP-API. Returns {run_id, labels, intents, entities}."""
     from app.analysis import extract_entities
     from app.intent_fit import intent_fit
-    from app.intentgraph_run import ENGINE_RELEASE
     from app.layers.layer1_ner import facts_from_raw
     from app.layers.layer2_mining import run_layer2b
     from app.layers.layer3_semantics import SIM_THRESHOLDS, _conflicts, _embed_with_cache, esci_label
 
     s = get_settings()
     async with engine.begin() as conn:
-        a = await fetch_one(conn, """SELECT a.asin_id, a.tenant_id, a.asin, t.brand_name FROM public.asins a
-                                     JOIN public.tenants t USING (tenant_id) WHERE a.asin=:a""", a=asin)
-        if not a:
-            raise LookupError(f"ASIN {asin} not found")
-        gold = await fetch_all(conn, """SELECT search_query, fit, need FROM public.gold_judgments
-                                         WHERE asin_id=:a ORDER BY batch, search_query""", a=a["asin_id"])
-        if not gold:
-            raise LookupError(f"no gold judgments for {asin}")
         fact_rows = await fetch_all(conn, """SELECT l.claim_text FROM public.seller_fact_lines l
                                              JOIN public.seller_fact_sheets s USING (fact_sheet_id)
                                              WHERE s.asin_id=:a AND s.tenant_id=:t AND s.is_current""",
                                     a=a["asin_id"], t=a["tenant_id"])
         run_id = await insert(conn, "pipeline_runs", {"tenant_id": a["tenant_id"], "asin_id": a["asin_id"],
-                                                      "run_mode": "gold_eval", "status": "running",
-                                                      "triggered_by": "gold_eval"}, returning="run_id")
-    ledger = FinOpsLedger(engine, run_id, a["tenant_id"])
+                                                      "run_mode": run_mode, "status": "running",
+                                                      "triggered_by": run_mode}, returning="run_id")
+    ledger = FinOpsLedger(engine, run_id, a["tenant_id"], budget_usd=budget_usd)
     ctx = RunContext(engine=engine, settings=s, redis=redis, ledger=ledger, llm=LLMGateway(ledger),
                      tenant_id=a["tenant_id"], asin_id=a["asin_id"], asin=a["asin"], run_id=run_id,
-                     run_mode="gold_eval")
+                     run_mode=run_mode)
     cur = live.get("current") or {}
     ctx.pdp = {"title": cur.get("title") or "", "bullets": list(cur.get("bullets") or []),
                "item_highlights": cur.get("item_highlights"), "description": cur.get("description"),
@@ -102,7 +96,6 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
     facts_low = "\n".join(r["claim_text"] or "" for r in fact_rows).lower()
     coo = (live.get("attributes") or {}).get("country_of_origin") or []
     country = coo[0].get("value") if coo and isinstance(coo[0], dict) else None
-    queries = [g["search_query"] for g in gold]
     ctx.sqp = [{"search_query": q, "week_start_date": None} for q in queries]
     status = "failed"
     try:
@@ -110,9 +103,9 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
         ctx.entities = await extract_entities(ctx.llm, s, ctx.pdp, facts or None)
         await run_layer2b(ctx)  # intent facets: Redis, then Postgres cache, then the model
         pdp_doc = ctx.pdp["title"] + "\n" + "\n".join(ctx.pdp["bullets"])
-        vecs = await _embed_with_cache(ctx, [("pdp", f"{asin}:pdp", pdp_doc)]
+        vecs = await _embed_with_cache(ctx, [("pdp", f"{ctx.asin}:pdp", pdp_doc)]
                                        + [("search_query", q.lower(), q.lower()) for q in queries])
-        pv = vecs[f"{asin}:pdp"]
+        pv = vecs[f"{ctx.asin}:pdp"]
         th = SIM_THRESHOLDS["live" if ctx.llm.live else "fixture"]
         pdp_low = ctx.pdp_text().lower()
         labels = {}
@@ -127,20 +120,44 @@ async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict
             labels[q]["fit"], labels[q]["fit_reason"] = intent_fit(intent, label, ctx.entities, pdp_low,
                                                                    own_brand=a["brand_name"], country_of_origin=country,
                                                                    facts_low=facts_low)
-        result = score([dict(g) for g in gold], labels)
-        for r in result["rows"]:
-            r["intent"] = ctx.intents.get(r["search_query"], {})
-        result["entities"] = {k: ctx.entities.get(k) for k in ("materials", "excluded_materials", "age_guidance")}
-        async with engine.begin() as conn:
-            eval_id = await insert(conn, "gold_eval_runs", {
-                "tenant_id": a["tenant_id"], "asin_id": a["asin_id"], "pipeline_run_id": run_id,
-                "engine_release": ENGINE_RELEASE, "n_judged": result["n"], "n_scored": result["scored"],
-                "n_agree": result["agree"], "agreement": result["agreement"], "result": result},
-                returning="eval_id")
         status = "completed"
-        return {"eval_id": str(eval_id), "asin": asin, "engine_release": ENGINE_RELEASE, **result}
+        return {"run_id": run_id, "labels": labels, "intents": ctx.intents, "entities": ctx.entities}
     finally:
         async with engine.begin() as conn:
             await conn.execute(text("UPDATE public.pipeline_runs SET status=:s, completed_at=now() WHERE run_id=:r"),
                                {"s": status, "r": run_id})
         await ledger.rollup()
+
+
+async def asin_with_brand(engine: AsyncEngine, asin: str) -> dict[str, Any]:
+    async with engine.begin() as conn:
+        a = await fetch_one(conn, """SELECT a.asin_id, a.tenant_id, a.asin, t.brand_name FROM public.asins a
+                                     JOIN public.tenants t USING (tenant_id) WHERE a.asin=:a""", a=asin)
+    if not a:
+        raise LookupError(f"ASIN {asin} not found")
+    return a
+
+
+async def run_gold_eval(engine: AsyncEngine, redis: Redis, asin: str, live: dict,
+                        budget_usd: float | None = None) -> dict[str, Any]:
+    """Score today's engine on every query the owner has judged for this ASIN, and record the run."""
+    from app.intentgraph_run import ENGINE_RELEASE
+
+    a = await asin_with_brand(engine, asin)
+    async with engine.begin() as conn:
+        gold = await fetch_all(conn, """SELECT search_query, fit, need FROM public.gold_judgments
+                                         WHERE asin_id=:a ORDER BY batch, search_query""", a=a["asin_id"])
+    if not gold:
+        raise LookupError(f"no gold judgments for {asin}")
+    out = await label_queries(engine, redis, a, live, [g["search_query"] for g in gold], budget_usd=budget_usd)
+    result = score([dict(g) for g in gold], out["labels"])
+    for r in result["rows"]:
+        r["intent"] = out["intents"].get(r["search_query"], {})
+    result["entities"] = {k: out["entities"].get(k) for k in ("materials", "excluded_materials", "age_guidance")}
+    async with engine.begin() as conn:
+        eval_id = await insert(conn, "gold_eval_runs", {
+            "tenant_id": a["tenant_id"], "asin_id": a["asin_id"], "pipeline_run_id": out["run_id"],
+            "engine_release": ENGINE_RELEASE, "n_judged": result["n"], "n_scored": result["scored"],
+            "n_agree": result["agree"], "agreement": result["agreement"], "result": result},
+            returning="eval_id")
+    return {"eval_id": str(eval_id), "asin": asin, "engine_release": ENGINE_RELEASE, **result}
