@@ -134,3 +134,17 @@ def test_attribute_patches_build_text_and_object_values_and_skip_unchanged():
 def test_attribute_patches_reject_unknown_or_empty():
     ops, bad = lp.build_attribute_patches({"item_name": ["x"], "theme": []}, {}, MP)
     assert not ops and len(bad) == 2
+
+
+def test_changed_fields_include_structured_attributes():
+    ops, _ = lp.build_attribute_patches({"size": ["4 x 3 inches"]}, {}, MP)
+    text = lp.build_patches({"title": "New"}, CURRENT, MP)
+    assert lp.changed_fields(text + ops) == ["title", "size"]
+
+
+def test_attribute_readback_ignores_tags():
+    live = {"item_package_weight": [{"unit": "grams", "value": 75, "marketplace_id": MP}],
+            "size": [{"value": "4 x 3 inches", "language_tag": "en_US", "marketplace_id": MP}]}
+    rb = lp.compare_attribute_readback({"item_package_weight": [{"unit": "grams", "value": 75}],
+                                        "size": ["4 x 3 inches"]}, live, MP)
+    assert all(f["matches"] for f in rb.values())

@@ -322,8 +322,11 @@ async def product_type_definition(product_type: str,
 
 
 class ListingChangeBody(BaseModel):
-    proposed: dict = Field(description="fields to change: title, bullets, description, backend_keywords, "
+    proposed: dict = Field(default_factory=dict,
+                           description="fields to change: title, bullets, description, backend_keywords, "
                                        "item_highlights, age_range_description, care_instructions")
+    attributes: dict = Field(default_factory=dict,
+                             description="structured attributes to change (listing_push.CHECK_ATTRS): name -> values")
     claims: list[Claim] = Field(default_factory=list,
                                 description="every claim in the changed fields, the fact sheet lines it rests on, "
                                             "and its verdict; the truth gate needs at least one per changed field")
@@ -394,8 +397,9 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
 
     A change whose claims fail the truth gate is stored as truth_blocked (so rejected claims are kept for
     learning) and never reaches Amazon's preview or the approval step."""
-    from app.listing_push import build_patches, changed_fields, diff, has_errors, validate_proposed
-    problems = validate_proposed(body.proposed)
+    from app.listing_push import (build_attribute_patches, build_patches, changed_fields, diff, has_errors,
+                                  validate_proposed)
+    problems = validate_proposed(body.proposed) if body.proposed or not body.attributes else []
     if problems:
         raise HTTPException(422, problems)
     row = await _own_asin_row(asin)
@@ -404,7 +408,11 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
         found = await pusher.find(row["asin"])
     except LookupError as e:
         raise HTTPException(404, str(e))
-    patches = build_patches(body.proposed, found["current"], pusher.marketplace_id)
+    patches = build_patches(body.proposed, found["current"], pusher.marketplace_id) if body.proposed else []
+    attr_patches, bad = build_attribute_patches(body.attributes, found["attributes"], pusher.marketplace_id)
+    if bad:
+        raise HTTPException(422, bad)
+    patches += attr_patches
     if not patches:
         raise HTTPException(409, "the live listing already has these values; nothing to change")
     fields = changed_fields(patches)
@@ -412,7 +420,11 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
         sheet = await _current_fact_sheet(conn, row["asin_id"])
     blocks = truth_gate(fields, body.claims, sheet["line_keys"] if sheet else None)
     base = {"tenant_id": app.state.tenant_id, "asin_id": row["asin_id"], "sku": found["sku"],
-            "product_type": found["product_type"], "proposed": body.proposed, "before_values": found["current"],
+            "product_type": found["product_type"],
+            "proposed": {**body.proposed, **({"_attributes": body.attributes} if body.attributes else {})},
+            "before_values": {**found["current"],
+                              **({"_attributes": {a: found["attributes"].get(a) for a in body.attributes}}
+                                 if body.attributes else {})},
             "patches": patches, "note": body.note, "fact_sheet_id": sheet["fact_sheet_id"] if sheet else None}
     if blocks:
         async with app.state.engine.begin() as conn:
@@ -436,6 +448,8 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
     return {"change_id": str(change_id), "status": status, "asin": row["asin"], "sku": found["sku"],
             "product_type": found["product_type"], "amazon_preview_status": preview["status"],
             "issues": preview["issues"], "diff": diff(body.proposed, found["current"]),
+            "attribute_diff": [{"attribute": a, "before": found["attributes"].get(a), "after": v}
+                               for a, v in body.attributes.items()],
             "fact_sheet_version": sheet["version"],
             "next": (f"POST /listing-changes/{change_id}/approve" if status == "previewed"
                      else "fix the ERROR issues and preview again")}
@@ -511,7 +525,11 @@ async def approve_listing_change(change_id: UUID, body: PushApproveBody):
         found = await pusher.find(ch["asin"])
         if found["sku"] != ch["sku"]:
             raise HTTPException(409, "the listing's SKU changed since the preview; preview again")
-        changed = [k for k in ch["proposed"] if found["current"].get(k) != (ch["before_values"] or {}).get(k)]
+        before = ch["before_values"] or {}
+        changed = [k for k in ch["proposed"] if k != "_attributes"
+                   and found["current"].get(k) != before.get(k)]
+        changed += [a for a in (ch["proposed"].get("_attributes") or {})
+                    if found["attributes"].get(a) != (before.get("_attributes") or {}).get(a)]
         if changed:
             raise HTTPException(409, f"the live listing changed since the preview ({', '.join(changed)}); preview again")
         res = await pusher.patch(ch["sku"], ch["product_type"], ch["patches"], preview=False)
@@ -541,6 +559,33 @@ async def discard_listing_change(change_id: UUID):
     if not row:
         raise HTTPException(409, "only a change that was not pushed can be discarded")
     return row
+
+
+class ConcludeBody(BaseModel):
+    verdict: Literal["VALIDATED_WIN", "NEUTRAL", "REGRESSION"]
+    concluded_by: str = Field(min_length=2, max_length=120, description="the person who read the result")
+    note: str = Field(min_length=3, max_length=2000, description="the readout the verdict rests on")
+
+
+@app.post("/listing-changes/{change_id}/conclude", dependencies=[Depends(require_token)])
+async def conclude_listing_change(change_id: UUID, body: ConcludeBody):
+    """Close a pushed change's measurement with a person's verdict, after its 14-day window, so the ASIN is
+    free for its next experiment. Never automatic: the verdict comes from whoever read the result."""
+    from datetime import datetime, timezone
+    async with app.state.engine.begin() as conn:
+        ch = await fetch_one(conn, """SELECT change_id, experiment_status, freeze_until, note FROM public.listing_changes
+                                      WHERE change_id=:c AND tenant_id=:t FOR UPDATE""", c=change_id, t=app.state.tenant_id)
+        if not ch:
+            raise HTTPException(404, "change not found")
+        if ch["experiment_status"] != "ACTIVE_MEASURING":
+            raise HTTPException(409, f"experiment is {ch['experiment_status']}; only an active measurement can be concluded")
+        if ch["freeze_until"] and datetime.now(timezone.utc) < ch["freeze_until"]:
+            raise HTTPException(409, f"the measurement window runs until {ch['freeze_until'].isoformat()}")
+        stamp = f"[{datetime.now(timezone.utc).date()} {body.verdict} by {body.concluded_by}] {body.note}"
+        return await fetch_one(conn, """UPDATE public.listing_changes SET experiment_status=:v,
+                                          note=concat_ws(E'\n', note, CAST(:n AS text))
+                                        WHERE change_id=:c RETURNING change_id, status, experiment_status, note""",
+                               v=body.verdict, n=stamp, c=change_id)
 
 
 class FactSheetBody(BaseModel):
@@ -702,7 +747,7 @@ async def task_status(task_id: str):
 @app.post("/listing-changes/{change_id}/readback", dependencies=[Depends(require_token)])
 async def readback_listing_change(change_id: UUID):
     """Re-read the live listing and record whether every proposed field now matches."""
-    from app.listing_push import compare_readback
+    from app.listing_push import compare_attribute_readback, compare_readback
     async with app.state.engine.begin() as conn:
         ch = await fetch_one(conn, """SELECT c.change_id, c.status, c.proposed, a.asin FROM public.listing_changes c
                                       JOIN public.asins a USING (asin_id) WHERE c.change_id=:c AND c.tenant_id=:t""",
@@ -712,7 +757,12 @@ async def readback_listing_change(change_id: UUID):
     if ch["status"] not in ("submitted", "verified", "mismatch"):
         raise HTTPException(409, f"change is {ch['status']}; nothing was pushed")
     found = await _pusher().find(ch["asin"])
-    rb = compare_readback(ch["proposed"], found["current"])
+    text_fields = {k: v for k, v in ch["proposed"].items() if k != "_attributes"}
+    rb = compare_readback(text_fields, found["current"])
+    if ch["proposed"].get("_attributes"):
+        mp = _pusher().marketplace_id
+        rb["fields"].update(compare_attribute_readback(ch["proposed"]["_attributes"], found["attributes"], mp))
+        rb["all_match"] = all(f["matches"] for f in rb["fields"].values())
     async with app.state.engine.begin() as conn:
         return await fetch_one(conn, """UPDATE public.listing_changes SET readback=CAST(:r AS jsonb), status=:st,
                                           verified_at=CASE WHEN :ok THEN now() ELSE verified_at END
