@@ -62,7 +62,7 @@ jobs:
             }
             case "$action" in
               live)     code=$(call GET "/asins/$(jq -r .asin "$req")/listing/live") ;;
-              preview)  code=$(call POST "/asins/$(jq -r .asin "$req")/listing/changes" "$(jq -c '{proposed, note, claims: (.claims // [])}' "$req")") ;;
+              preview)  code=$(call POST "/asins/$(jq -r .asin "$req")/listing/changes" "$(jq -c '{proposed: (.proposed // {}), attributes: (.attributes // {}), note, claims: (.claims // [])}' "$req")") ;;
               check)    code=$(call POST "/asins/$(jq -r .asin "$req")/listing/check" "$(jq -c '{proposed: (.proposed // {}), attributes: (.attributes // {}), claims: (.claims // [])}' "$req")") ;;   # Amazon validation only; stores nothing
               approve)  code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/approve" \
                                  "$(jq -c '{approved_by, confirm_asin}' "$req")") ;;
@@ -72,6 +72,8 @@ jobs:
               intentgraph) code=$(call POST "/asins/$(jq -r .asin "$req")/intentgraph/runs") ;;      # read-only on Amazon
               gold_save) code=$(call POST "/asins/$(jq -r .asin "$req")/gold" "$(jq -c '{batch, judged_by, judged_at, items}' "$req")") ;;
               gold_eval) code=$(call POST "/asins/$(jq -r .asin "$req")/gold/eval") ;;              # read-only on Amazon
+              fact_sheet) code=$(call POST "/asins/$(jq -r .asin "$req")/fact-sheets" "$(jq -c '{lines, confirmed_by, confirmed_at, open_questions: (.open_questions // [])}' "$req")") ;;   # new fact sheet version
+              conclude) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/conclude" "$(jq -c '{verdict, concluded_by, note}' "$req")") ;;   # a person's verdict after the window
               readback) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/readback") ;;
               *)        code=0; echo '{"detail":"unknown action"}' > body.json ;;
             esac
