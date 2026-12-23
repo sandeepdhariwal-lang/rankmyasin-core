@@ -79,12 +79,14 @@ class Settings(BaseSettings):
 
     # --- scheduler ---
     BEAT_TIMEZONE: str = "Asia/Kolkata"
+    # Amazon had not published the last Sun-Sat week by Monday 08:00 IST (21 Dec 2026); it was there by Wednesday.
+    BEAT_DAY: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"] = "wed"
     BEAT_HOUR: int = 8
     BEAT_MINUTE: int = 0
 
     # --- learning loop (app/learning_loop.py) ---
     LEARNING_ENABLED: bool = True
-    LEARNING_HOUR: int = 11                 # Mondays, after the weekly run has loaded the new SQP week
+    LEARNING_HOUR: int = 11                 # BEAT_DAY, after the weekly run has loaded the new SQP week
     LEARNING_BATCH_SIZE: int = 20           # searches the owner judges per week
     LEARNING_BUDGET_USD: float = 0.25       # LLM spend allowed for each labelling or scoring step
 

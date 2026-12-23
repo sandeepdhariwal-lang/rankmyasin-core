@@ -92,7 +92,7 @@ In `/docs`, click **Authorize** (top right) and paste the token on its own, with
 CORS allows `https://app.rankmyasin.com` (set `CORS_ORIGINS`). The bearer token is a server-to-server secret, so don't ship it in browser JavaScript. Call the API from your app's server, or add Supabase Auth JWT checks later.
 
 ## Learning loop (`app/learning_loop.py`)
-Every Monday at `LEARNING_HOUR` (11:00 IST), for each own ASIN that has owner judgments:
+Every Wednesday (`BEAT_DAY`) at `LEARNING_HOUR` (11:00 IST), three hours after the weekly SQP load, for each own ASIN that has owner judgments:
 1. **Pick** 20 searches nobody has judged, from the last 10 loaded SQP weeks. Half are random (the fair test) and half are where the engine is least sure.
 2. **Predict**: the engine labels them E/S/N and the answers are frozen in `learning_cycles`. The report hides them until the batch is scored.
 3. **Label**: the owner judges the batch, saved with `POST /asins/{asin}/gold`. No new batch opens while one is waiting.
