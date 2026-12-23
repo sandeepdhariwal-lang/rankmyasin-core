@@ -126,9 +126,26 @@ def build_attribute_patches(attributes: dict, live_attrs: dict, marketplace_id: 
 
 
 def changed_fields(patches: list[dict]) -> list[str]:
-    """Our field names for the attributes a patch list replaces."""
+    """Our field names for the attributes a patch list replaces (structured attributes keep Amazon's name)."""
     by_attr = {attr: k for k, (attr, _) in FIELDS.items()}
-    return [by_attr[p["path"].rsplit("/", 1)[-1]] for p in patches if p["path"].rsplit("/", 1)[-1] in by_attr]
+    out = []
+    for p in patches:
+        a = p["path"].rsplit("/", 1)[-1]
+        if a in by_attr:
+            out.append(by_attr[a])
+        elif a in CHECK_ATTRS:
+            out.append(a)
+    return out
+
+
+def compare_attribute_readback(attributes: dict, live_attrs: dict, marketplace_id: str) -> dict:
+    """Which structured attributes Amazon now holds as sent (ignoring marketplace and language tags)."""
+    fields = {}
+    for attr, values in (attributes or {}).items():
+        sent = [{"value": _norm(v)} if isinstance(v, str) else _strip(v) for v in values]
+        live = [_strip(x) for x in live_attrs.get(attr) or [] if x.get("marketplace_id") in (None, marketplace_id)]
+        fields[attr] = {"matches": sent == live, "live": live}
+    return fields
 
 
 def diff(proposed: dict, current: dict) -> list[dict]:
