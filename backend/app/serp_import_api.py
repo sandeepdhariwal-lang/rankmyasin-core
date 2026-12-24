@@ -78,6 +78,18 @@ class CrawlbaseCollectionRequest(BaseModel):
 @router.post("/track/provider/collect", status_code=201)
 async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, request: Request):
     """Acquire at most two Crawlbase pages and persist a provenance-stamped snapshot."""
+    return await run_provider_collection(
+        body,
+        engine=getattr(request.app.state, "engine", None),
+        redis=getattr(request.app.state, "redis", None),
+    )
+
+
+async def run_provider_collection(body: CrawlbaseCollectionRequest, *, engine, redis) -> JSONResponse:
+    """One Crawlbase collection. Shared by the HTTP route and the tracker's daily job.
+
+    Raises HTTPException with the same status codes the route returns.
+    """
     settings = get_settings()
     token = settings.CRAWLBASE_TOKEN
     if token is None or not token.get_secret_value().strip():
@@ -87,8 +99,6 @@ async def collect_authorized_provider_serp(body: CrawlbaseCollectionRequest, req
         "1", "true", "yes", "on"
     }
 
-    engine = getattr(request.app.state, "engine", None)
-    redis = getattr(request.app.state, "redis", None)
     if engine is None or redis is None:
         raise HTTPException(503, "rank tracker storage is not ready")
 
