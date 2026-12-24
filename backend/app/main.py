@@ -80,6 +80,8 @@ app.include_router(serp_import_router, dependencies=[Depends(require_tracker_tok
 
 from app.ads_api import router as ads_api_router
 app.include_router(ads_api_router)
+from app.ads_search_terms import router as ads_search_terms_router  # noqa: E402
+app.include_router(ads_search_terms_router)
 
 
 async def _asin_row(asin: str) -> dict:
