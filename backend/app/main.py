@@ -63,6 +63,9 @@ app.include_router(rank_tracker_router, dependencies=[Depends(require_tracker_to
 from app.serp_import_api import router as serp_import_router
 app.include_router(serp_import_router, dependencies=[Depends(require_tracker_token)])
 
+from app.ads_api import router as ads_api_router
+app.include_router(ads_api_router)
+
 
 async def _asin_row(asin: str) -> dict:
     async with app.state.engine.begin() as conn:
