@@ -43,6 +43,7 @@ REGIONS: dict[str, dict[str, str]] = {
     },
 }
 STATE_TTL_SECONDS = 600
+OAUTH_SCOPES = "advertising::campaign_management profile:user_id"
 TOKEN_AAD = b"rankmyasin.amazon-ads.refresh-token.v1"
 
 
