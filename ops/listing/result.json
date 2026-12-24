@@ -1,12 +1,12 @@
 {
   "action": "ads_st_ingest",
   "http_status": 200,
-  "request_commit": "effb9b904e25d7fcf425252cf2e9fd87b264fd74",
+  "request_commit": "7a4347e61105b67c887f2c09a1efb4ed315af308",
   "response": {
     "stored": true,
-    "week_start": "2026-10-04",
+    "week_start": "2026-10-11",
     "search_term_rows": 0,
-    "advertised_product_rows": 88,
+    "advertised_product_rows": 84,
     "paid_clicks": 0,
     "spend": 0,
     "read_only_on_amazon": true
