@@ -1,11 +1,14 @@
 {
   "action": "ads_st_ingest",
   "http_status": 200,
-  "request_commit": "8f64e00a2023996a50abb8feca04f87f1b443be2",
+  "request_commit": "c212ee7296000e88af05cb2d385c0e28d8ef83fc",
   "response": {
-    "stored": false,
-    "search_terms_status": "PENDING",
-    "advertised_products_status": "PENDING",
-    "message": "Amazon has not finished both reports; try again in a few minutes."
+    "stored": true,
+    "week_start": "2026-12-13",
+    "search_term_rows": 178,
+    "advertised_product_rows": 151,
+    "paid_clicks": 307,
+    "spend": 226.57,
+    "read_only_on_amazon": true
   }
 }
