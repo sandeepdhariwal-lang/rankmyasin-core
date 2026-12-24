@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from app.ads_api import TOKEN_AAD, decrypt_refresh_token, encrypt_refresh_token
+from app.ads_api import OAUTH_SCOPES, TOKEN_AAD, decrypt_refresh_token, encrypt_refresh_token
 
 
 def test_refresh_token_is_encrypted_and_authenticated():
@@ -62,3 +62,7 @@ def test_uvicorn_access_log_redacts_oauth_callback_query():
     )
     assert _RedactAdsOAuthCallbackQuery().filter(record)
     assert record.args[2] == "/ads/oauth/callback"
+
+
+def test_oauth_requests_ads_management_and_minimal_user_identity_scopes():
+    assert OAUTH_SCOPES.split() == ["advertising::campaign_management", "profile:user_id"]
