@@ -1,14 +1,14 @@
 {
-  "action": "ads_st_reports",
+  "action": "ads_st_ingest",
   "http_status": 200,
-  "request_commit": "e12ce0052c2fe6dba7e11587e42c229a5737d581",
+  "request_commit": "effb9b904e25d7fcf425252cf2e9fd87b264fd74",
   "response": {
-    "week_start": "2026-12-06",
-    "week_end": "2026-12-12",
-    "profile_id": 3014586972594929,
-    "search_terms_report_id": "fc7b9219-fd35-4aa1-a724-4c05355b967f",
-    "advertised_products_report_id": "452d66bc-cf68-402d-aa3d-a44491503cce",
-    "read_only": true,
-    "next_step": "POST /ads/search-terms/ingest with both report ids once Amazon completes them"
+    "stored": true,
+    "week_start": "2026-10-04",
+    "search_term_rows": 0,
+    "advertised_product_rows": 88,
+    "paid_clicks": 0,
+    "spend": 0,
+    "read_only_on_amazon": true
   }
 }
