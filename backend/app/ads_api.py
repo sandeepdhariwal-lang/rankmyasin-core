@@ -524,9 +524,18 @@ async def _report_status_payload(request: Request, report_id: str, profile_id: i
             }, headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
             if token_response.status_code != 200:
                 raise HTTPException(502, f"Amazon refresh-token exchange failed (HTTP {token_response.status_code})")
-            access_token = token_response.json().get("access_token")
+            token_data = token_response.json()
+            access_token = token_data.get("access_token")
             if not access_token:
                 raise HTTPException(502, "Amazon refresh response did not include an access token")
+            rotated = token_data.get("refresh_token")
+            if rotated:
+                async with request.app.state.engine.begin() as conn:
+                    await conn.execute(text("""
+                        UPDATE public.amazon_ads_connections SET refresh_token_ciphertext=:ciphertext, updated_at=now()
+                        WHERE tenant_id=:tenant_id AND region='na'
+                    """), {"ciphertext": encrypt_refresh_token(rotated, encryption_key),
+                           "tenant_id": request.app.state.tenant_id})
             response = await client.get(f"https://advertising-api.amazon.com/reporting/reports/{report_id}", headers={
                 "Authorization": "Bearer " + access_token,
                 "Amazon-Advertising-API-ClientId": client_id,
