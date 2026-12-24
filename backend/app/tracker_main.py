@@ -8,6 +8,8 @@ modules, and it accepts only CORE_GATEWAY_TOKEN, never the IntentGraph API_TOKEN
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -31,7 +33,15 @@ if s.SERVICE_ROLE != "tracker":
 async def lifespan(app: FastAPI):
     app.state.engine = make_engine()
     app.state.redis = Redis.from_url(s.REDIS_URL)
+    crawl_task = None
+    if s.DAILY_CRAWL_ENABLED:
+        from app.tracker_scheduler import daily_crawl_loop
+        crawl_task = asyncio.create_task(daily_crawl_loop(app, s))
     yield
+    if crawl_task is not None:
+        crawl_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await crawl_task
     await app.state.redis.aclose()
     await app.state.engine.dispose()
 
@@ -55,6 +65,10 @@ app.include_router(serp_import_router, dependencies=[Depends(require_gateway_tok
 async def health():
     out = {"status": "ok", "service": "tracker", "db": False, "redis": False,
            "crawler_configured": s.crawler_configured,
+           "daily_crawl": ({"asin": s.DAILY_CRAWL_ASIN, "keyword": s.DAILY_CRAWL_KEYWORD,
+                            "marketplace": s.DAILY_CRAWL_MARKETPLACE, "pages": s.DAILY_CRAWL_PAGES,
+                            "at": f"{s.DAILY_CRAWL_TIME} {s.BEAT_TIMEZONE}"}
+                           if s.DAILY_CRAWL_ENABLED else None),
            "commit": os.environ.get("RAILWAY_GIT_COMMIT_SHA") or None}
     try:
         async with app.state.engine.begin() as conn:

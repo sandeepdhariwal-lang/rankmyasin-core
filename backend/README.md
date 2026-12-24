@@ -55,6 +55,17 @@ Two guardrails keep the crawler apart from the private SP-API app:
 
 Railway setup for the tracker service: create a service from this repo with Root Directory `backend`, `SERVICE_ROLE=tracker`, healthcheck `/health` (the default `railway.toml`), and only these variables: `DATABASE_URL`, `REDIS_URL`, `ENVIRONMENT`, `CORE_GATEWAY_TOKEN`, the `CRAWLBASE_*` variables, and optionally `INTERNAL_BETA_MAX_ASINS` and `CORS_ORIGINS`. Do not use project-wide shared variables for SP-API credentials, or they reach this service too. Then point the Worker's rank calls at the tracker service and remove the `CRAWLBASE_*` variables from `web`.
 
+### Daily test crawl (tracker service)
+
+The tracker service can collect one tracked ASIN and keyword once a day, through the same code as `POST /track/provider/collect`. Each page is one Crawlbase request and records both organic and sponsored ranks. A second run on the same day (after a restart, or on another replica) is refused before any Crawlbase request. Set these on the tracker service:
+
+- `DAILY_CRAWL_ENABLED=true`
+- `DAILY_CRAWL_EMAIL`, `DAILY_CRAWL_ASIN`, `DAILY_CRAWL_KEYWORD`: the ASIN and keyword must already be tracked by that email
+- `DAILY_CRAWL_MARKETPLACE` (default `US`), `DAILY_CRAWL_PAGES` (default `1`, at most `2`)
+- `DAILY_CRAWL_TIME` (default `09:00`, in `BEAT_TIMEZONE`, default Asia/Kolkata)
+
+If the service starts after today's time and today's collection is missing, it runs once at start-up. `/health` shows the configured target under `daily_crawl`; each run is logged by `app.tracker_scheduler`.
+
 The database migration 20261218140000_phase1_dual_rank_observations.sql adds sponsored-result depth and per-ASIN sponsored rank persistence. Apply it before deploying this code version.
 
 Automated Amazon SERP collection remains disabled. Do not add Playwright/browser automation or a scheduled collector until the collection source and downstream use are demonstrably authorized. The importer remains provider-neutral so an approved source can be connected later.

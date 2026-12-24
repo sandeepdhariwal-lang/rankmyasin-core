@@ -73,6 +73,18 @@ class Settings(BaseSettings):
     ITEM_HIGHLIGHTS_MAX_CHARS: int = 125
     RUFUS_QUESTION_COUNT: int = 18
 
+    # --- tracker service: daily test crawl (SERVICE_ROLE=tracker only) ---
+    # One ASIN and one keyword, collected once a day at DAILY_CRAWL_TIME in BEAT_TIMEZONE.
+    # The ASIN and keyword must already be tracked by DAILY_CRAWL_EMAIL. Each page is one
+    # Crawlbase request and yields both organic and sponsored ranks.
+    DAILY_CRAWL_ENABLED: bool = False
+    DAILY_CRAWL_EMAIL: str | None = None
+    DAILY_CRAWL_ASIN: str | None = None
+    DAILY_CRAWL_KEYWORD: str | None = None
+    DAILY_CRAWL_MARKETPLACE: Literal["US", "UK", "DE", "AU"] = "US"
+    DAILY_CRAWL_PAGES: int = Field(default=1, ge=1, le=2)
+    DAILY_CRAWL_TIME: str = Field(default="09:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
     # --- scheduler ---
     BEAT_TIMEZONE: str = "Asia/Kolkata"
     BEAT_DAY: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"] = "wed"
