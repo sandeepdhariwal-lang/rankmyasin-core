@@ -74,6 +74,18 @@ def encrypt_refresh_token(token: str, encoded_key: str) -> str:
     encrypted = AESGCM(key).encrypt(nonce, token.encode("utf-8"), TOKEN_AAD)
     return "v1:" + base64.urlsafe_b64encode(nonce + encrypted).decode("ascii").rstrip("=")
 
+def decrypt_refresh_token(ciphertext: str, encoded_key: str) -> str:
+    """Decrypt a stored v1 refresh token; authentication failures are never ignored."""
+    if not ciphertext.startswith("v1:"):
+        raise ValueError("Unsupported Amazon Ads token ciphertext version")
+    packed_text = ciphertext[3:]
+    packed_text += "=" * (-len(packed_text) % 4)
+    packed = base64.urlsafe_b64decode(packed_text.encode("ascii"))
+    if len(packed) < 29:
+        raise ValueError("Invalid Amazon Ads token ciphertext")
+    nonce, encrypted = packed[:12], packed[12:]
+    return AESGCM(_encryption_key(encoded_key)).decrypt(nonce, encrypted, TOKEN_AAD).decode("utf-8")
+
 
 def _page(title: str, message: str, status: int = 200) -> HTMLResponse:
     safe_title, safe_message = escape(title), escape(message)
