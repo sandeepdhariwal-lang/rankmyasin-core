@@ -118,7 +118,7 @@ async def start_oauth(request: Request, region: str = Query("na", pattern="^(na|
         raise HTTPException(503, "Could not create OAuth state; retry")
     params = {
         "client_id": client_id,
-        "scope": "advertising::campaign_management",
+        "scope": "advertising::campaign_management profile:user_id",
         "response_type": "code",
         "redirect_uri": redirect_uri,
         "state": state,
@@ -221,7 +221,7 @@ async def oauth_callback(
                     (tenant_id, region, advertiser_user_id, refresh_token_ciphertext, profiles, scopes, authorized_at, updated_at)
                 VALUES
                     (:tenant_id, :region, :user_id, :refresh_token, CAST(:profiles AS jsonb),
-                     ARRAY['advertising::campaign_management']::text[], now(), now())
+                     ARRAY['advertising::campaign_management', 'profile:user_id']::text[], now(), now())
                 ON CONFLICT (tenant_id, region) DO UPDATE SET
                     advertiser_user_id = EXCLUDED.advertiser_user_id,
                     refresh_token_ciphertext = EXCLUDED.refresh_token_ciphertext,
