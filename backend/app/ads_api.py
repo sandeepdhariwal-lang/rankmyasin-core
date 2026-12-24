@@ -275,33 +275,22 @@ async def probe_campaigns(
     all_pages: bool = Query(True),
     max_pages: int = Query(50, ge=1, le=50),
 ):
-    """Read-only live connectivity probe: refresh the stored grant and list SP campaigns.
-
-    This endpoint is intentionally limited to a stored US marketplace profile and
-    returns only a small safe subset of campaign metadata. It never mutates ads.
-    """
+    """Read-only campaign inventory probe with bounded nextToken pagination."""
     s = get_settings()
     client_id = _required(s.ADS_API_CLIENT_ID, "ADS_API_CLIENT_ID")
     client_secret = _required(s.ADS_API_CLIENT_SECRET, "ADS_API_CLIENT_SECRET")
     encryption_key = _required(s.ADS_TOKEN_ENCRYPTION_KEY, "ADS_TOKEN_ENCRYPTION_KEY")
-
     async with request.app.state.engine.begin() as conn:
-        result = await conn.execute(
-            text("""
-                SELECT refresh_token_ciphertext, profiles, scopes
-                FROM public.amazon_ads_connections
-                WHERE tenant_id = :tenant_id AND region = :region
-            """),
-            {"tenant_id": request.app.state.tenant_id, "region": region},
-        )
+        result = await conn.execute(text("""
+            SELECT refresh_token_ciphertext, profiles, scopes
+            FROM public.amazon_ads_connections
+            WHERE tenant_id=:tenant_id AND region=:region
+        """), {"tenant_id": request.app.state.tenant_id, "region": region})
         connection = result.mappings().first()
-
     if not connection:
         raise HTTPException(404, "No Amazon Ads connection exists for this region")
-    scopes = connection["scopes"] or []
-    if "advertising::campaign_management" not in scopes:
+    if "advertising::campaign_management" not in (connection["scopes"] or []):
         raise HTTPException(403, "Stored Amazon Ads connection lacks campaign-management scope")
-
     profiles = connection["profiles"] or []
     if isinstance(profiles, str):
         try:
@@ -313,63 +302,43 @@ async def probe_campaigns(
         raise HTTPException(404, "The requested profile is not part of this saved connection")
     if selected.get("countryCode") != "US" or selected.get("accountInfo", {}).get("marketplaceStringId") != "ATVPDKIKX0DER":
         raise HTTPException(400, "This probe is restricted to the US HippoToys marketplace profile")
-
     try:
         refresh_token = decrypt_refresh_token(connection["refresh_token_ciphertext"], encryption_key)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(503, "The stored Amazon Ads refresh token could not be decrypted") from exc
 
-    regional = REGIONS[region]
-    timeout = httpx.Timeout(25.0, connect=8.0)
+    campaigns_by_id: dict[str, dict[str, Any]] = {}
+    next_token: str | None = None
+    pages_fetched = 0
+    total_results: int | None = None
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            token_response = await client.post(
-                regional["token"],
-                data={
-                    "grant_type": "refresh_token",
-                    "refresh_token": refresh_token,
-                    "client_id": client_id,
-                    "client_secret": client_secret,
-                },
-                headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
-            )
+        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=8.0)) as client:
+            token_response = await client.post(REGIONS[region]["token"], data={
+                "grant_type": "refresh_token", "refresh_token": refresh_token,
+                "client_id": client_id, "client_secret": client_secret,
+            }, headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
             if token_response.status_code != 200:
-                raise HTTPException(
-                    502,
-                    f"Amazon refresh-token exchange failed (HTTP {token_response.status_code}); reconnect the account if this persists",
-                )
+                raise HTTPException(502, f"Amazon refresh-token exchange failed (HTTP {token_response.status_code}); reconnect if this persists")
             token_data = token_response.json()
             access_token = token_data.get("access_token")
             if not access_token:
                 raise HTTPException(502, "Amazon refresh response did not include an access token")
-
-            # Amazon may rotate refresh tokens. Persist a replacement encrypted before
-            # making the Ads API call so a rotated token is never lost.
-            rotated_refresh = token_data.get("refresh_token")
-            if rotated_refresh:
-                encrypted = encrypt_refresh_token(rotated_refresh, encryption_key)
+            rotated = token_data.get("refresh_token")
+            if rotated:
                 async with request.app.state.engine.begin() as conn:
-                    await conn.execute(
-                        text("""
-                            UPDATE public.amazon_ads_connections
-                            SET refresh_token_ciphertext = :ciphertext, updated_at = now()
-                            WHERE tenant_id = :tenant_id AND region = :region
-                        """),
-                        {"ciphertext": encrypted, "tenant_id": request.app.state.tenant_id, "region": region},
-                    )
-
-            campaigns_by_id: dict[str, dict[str, Any]] = {}
-            next_token: str | None = None
-            pages_fetched = 0
-            total_results: int | None = None
+                    await conn.execute(text("""
+                        UPDATE public.amazon_ads_connections SET refresh_token_ciphertext=:ciphertext, updated_at=now()
+                        WHERE tenant_id=:tenant_id AND region=:region
+                    """), {"ciphertext": encrypt_refresh_token(rotated, encryption_key),
+                           "tenant_id": request.app.state.tenant_id, "region": region})
             while pages_fetched < max_pages:
-                request_body: dict[str, Any] = {
+                body: dict[str, Any] = {
                     "stateFilter": {"include": ["ENABLED", "PAUSED"]},
                     "maxResults": 100,
                 }
                 if next_token:
-                    request_body["nextToken"] = next_token
-                ads_response = await client.post(
+                    body["nextToken"] = next_token
+                response = await client.post(
                     "https://advertising-api.amazon.com/sp/campaigns/list",
                     headers={
                         "Authorization": "Bearer " + access_token,
@@ -378,28 +347,43 @@ async def probe_campaigns(
                         "Accept": "application/vnd.spCampaign.v3+json",
                         "Content-Type": "application/vnd.spCampaign.v3+json",
                     },
-                    json=request_body,
+                    json=body,
                 )
-                if ads_response.status_code == 429:
-                    raise HTTPException(429, "Amazon Ads throttled campaign pagination; retry the read-only probe shortly")
-                safe_campaigns = [
-        {key: campaign.get(key) for key in ("campaignId", "name", "state", "targetingType", "startDate", "endDate") if key in campaign}
+                if response.status_code == 429:
+                    raise HTTPException(429, "Amazon Ads throttled campaign pagination; retry shortly")
+                if response.status_code != 200:
+                    raise HTTPException(502, f"Amazon Ads campaign request failed (HTTP {response.status_code})")
+                try:
+                    page = response.json()
+                except ValueError as exc:
+                    raise HTTPException(502, "Amazon Ads returned an unreadable campaign response") from exc
+                if not isinstance(page, dict) or not isinstance(page.get("campaigns"), list):
+                    raise HTTPException(502, "Amazon Ads returned an unexpected campaign response")
+                total_results = page.get("totalResults", total_results)
+                for campaign in page["campaigns"]:
+                    if isinstance(campaign, dict) and campaign.get("campaignId") is not None:
+                        campaigns_by_id[str(campaign["campaignId"])] = campaign
+                pages_fetched += 1
+                next_token = page.get("nextToken")
+                if not all_pages or not next_token:
+                    break
+    except HTTPException:
+        raise
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "Could not reach Amazon Ads; retry the read-only campaign probe") from exc
+
+    safe_campaigns = [
+        {key: campaign.get(key) for key in
+         ("campaignId", "name", "state", "targetingType", "startDate", "endDate") if key in campaign}
         for campaign in campaigns_by_id.values()
     ]
     has_more = bool(next_token)
     return {
-        "status": "success",
-        "region": region,
-        "marketplace": "US",
-        "profile_id": profile_id,
-        "api": "Sponsored Products v3 campaign list",
-        "campaign_count_returned": len(safe_campaigns),
-        "total_results": total_results,
-        "pages_fetched": pages_fetched,
-        "pagination_complete": not has_more,
-        "has_more": has_more,
-        "campaigns": safe_campaigns,
-        "read_only": True,
+        "status": "success", "region": region, "marketplace": "US",
+        "profile_id": profile_id, "api": "Sponsored Products v3 campaign list",
+        "campaign_count_returned": len(safe_campaigns), "total_results": total_results,
+        "pages_fetched": pages_fetched, "pagination_complete": not has_more,
+        "has_more": has_more, "campaigns": safe_campaigns, "read_only": True,
     }
 
 
