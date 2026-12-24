@@ -7,7 +7,7 @@ import pytest
 from fastapi import HTTPException
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from app.ads_api import TOKEN_AAD, encrypt_refresh_token
+from app.ads_api import TOKEN_AAD, decrypt_refresh_token, encrypt_refresh_token
 
 
 def test_refresh_token_is_encrypted_and_authenticated():
@@ -35,3 +35,30 @@ def test_encryption_uses_a_fresh_nonce():
     first = encrypt_refresh_token("Atzr|same-token", key)
     second = encrypt_refresh_token("Atzr|same-token", key)
     assert first != second
+
+def test_refresh_token_round_trips_through_versioned_ciphertext():
+    key = base64.urlsafe_b64encode(bytes(reversed(range(32)))).decode("ascii").rstrip("=")
+    token = "Atzr|refresh-token-roundtrip"
+    ciphertext = encrypt_refresh_token(token, key)
+    assert decrypt_refresh_token(ciphertext, key) == token
+
+
+def test_refresh_token_ciphertext_rejects_tampering():
+    key = base64.urlsafe_b64encode(bytes(range(32))).decode("ascii").rstrip("=")
+    ciphertext = encrypt_refresh_token("Atzr|secret", key)
+    changed = ciphertext[:-1] + ("A" if ciphertext[-1] != "A" else "B")
+    with pytest.raises(Exception):
+        decrypt_refresh_token(changed, key)
+
+
+def test_uvicorn_access_log_redacts_oauth_callback_query():
+    import logging
+    from app.main import _RedactAdsOAuthCallbackQuery
+
+    record = logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s %s" %s',
+        ("127.0.0.1", "GET", "/ads/oauth/callback?code=one-time&state=csrf", "HTTP/1.1", 200),
+        None,
+    )
+    assert _RedactAdsOAuthCallbackQuery().filter(record)
+    assert record.args[2] == "/ads/oauth/callback"
