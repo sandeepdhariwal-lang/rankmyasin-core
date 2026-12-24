@@ -1,14 +1,14 @@
 {
   "action": "ads_st_ingest",
   "http_status": 200,
-  "request_commit": "80faa4e32b4431d78e04424a113d3921c6ecac99",
+  "request_commit": "6d8a2b08ed2422dec5752c5aa88a854ffab327ac",
   "response": {
     "stored": true,
-    "week_start": "2026-11-08",
-    "search_term_rows": 158,
-    "advertised_product_rows": 100,
-    "paid_clicks": 242,
-    "spend": 282.27,
+    "week_start": "2026-11-15",
+    "search_term_rows": 160,
+    "advertised_product_rows": 107,
+    "paid_clicks": 272,
+    "spend": 271.87,
     "read_only_on_amazon": true
   }
 }
