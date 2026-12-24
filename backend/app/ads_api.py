@@ -16,7 +16,8 @@ from urllib.parse import urlencode
 import httpx
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse
+from pydantic import SecretStr
 from sqlalchemy import text
 
 from app.auth import require_token
@@ -46,7 +47,10 @@ TOKEN_AAD = b"rankmyasin.amazon-ads.refresh-token.v1"
 
 
 def _required(value: Any, name: str) -> str:
-    result = value.get_secret_value().strip() if value else ""
+    if isinstance(value, SecretStr):
+        result = value.get_secret_value().strip()
+    else:
+        result = str(value or "").strip()
     if not result:
         raise HTTPException(503, f"{name} is not configured on the API service")
     return result
