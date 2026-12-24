@@ -76,6 +76,8 @@ jobs:
               learning_run) code=$(call POST "/asins/$(jq -r .asin "$req")/learning/run") ;;       # read-only on Amazon
               fact_sheet) code=$(call POST "/asins/$(jq -r .asin "$req")/fact-sheets" "$(jq -c '{lines, confirmed_by, confirmed_at, open_questions: (.open_questions // [])}' "$req")") ;;   # new fact sheet version
               conclude) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/conclude" "$(jq -c '{verdict, concluded_by, note}' "$req")") ;;   # a person's verdict after the window
+              ads_st_reports) code=$(call POST "/ads/search-terms/reports?profile_id=$(jq -r .profile_id "$req")&week_start=$(jq -r .week_start "$req")") ;;   # read-only Ads reports
+              ads_st_ingest) code=$(call POST "/ads/search-terms/ingest?profile_id=$(jq -r .profile_id "$req")&week_start=$(jq -r .week_start "$req")&search_terms_report_id=$(jq -r .search_terms_report_id "$req")&advertised_products_report_id=$(jq -r .advertised_products_report_id "$req")") ;;
               readback) code=$(call POST "/listing-changes/$(jq -r .change_id "$req")/readback") ;;
               *)        code=0; echo '{"detail":"unknown action"}' > body.json ;;
             esac
