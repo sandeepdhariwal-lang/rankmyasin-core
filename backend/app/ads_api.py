@@ -6,10 +6,12 @@ connection metadata require the existing IntentGraph API bearer token.
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import os
 import secrets
 from html import escape
+from datetime import date
 from typing import Any
 from urllib.parse import urlencode
 
@@ -270,6 +272,8 @@ async def probe_campaigns(
     request: Request,
     region: str = Query("na", pattern="^(na)$"),
     profile_id: int = Query(..., gt=0),
+    all_pages: bool = Query(True),
+    max_pages: int = Query(50, ge=1, le=50),
 ):
     """Read-only live connectivity probe: refresh the stored grant and list SP campaigns.
 
@@ -354,47 +358,35 @@ async def probe_campaigns(
                         {"ciphertext": encrypted, "tenant_id": request.app.state.tenant_id, "region": region},
                     )
 
-            ads_response = await client.post(
-                "https://advertising-api.amazon.com/sp/campaigns/list",
-                headers={
-                    "Authorization": "Bearer " + access_token,
-                    "Amazon-Advertising-API-ClientId": client_id,
-                    "Amazon-Advertising-API-Scope": str(profile_id),
-                    "Accept": "application/vnd.spCampaign.v3+json",
-                    "Content-Type": "application/vnd.spCampaign.v3+json",
-                },
-                json={
+            campaigns_by_id: dict[str, dict[str, Any]] = {}
+            next_token: str | None = None
+            pages_fetched = 0
+            total_results: int | None = None
+            while pages_fetched < max_pages:
+                request_body: dict[str, Any] = {
                     "stateFilter": {"include": ["ENABLED", "PAUSED"]},
                     "maxResults": 100,
-                },
-            )
-    except HTTPException:
-        raise
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, "Could not reach Amazon Ads; retry the read-only campaign probe") from exc
-
-    if ads_response.status_code != 200:
-        raise HTTPException(
-            502,
-            f"Amazon Ads campaign request failed (HTTP {ads_response.status_code}); verify profile permissions and retry",
-        )
-    try:
-        payload = ads_response.json()
-    except ValueError as exc:
-        raise HTTPException(502, "Amazon Ads returned an unreadable campaign response") from exc
-
-    campaigns = payload.get("campaigns") if isinstance(payload, dict) else None
-    if not isinstance(campaigns, list):
-        raise HTTPException(502, "Amazon Ads returned an unexpected campaign response")
-    safe_campaigns = [
-        {
-            key: campaign.get(key)
-            for key in ("campaignId", "name", "state", "targetingType", "startDate", "endDate")
-            if key in campaign
-        }
-        for campaign in campaigns
-        if isinstance(campaign, dict)
+                }
+                if next_token:
+                    request_body["nextToken"] = next_token
+                ads_response = await client.post(
+                    "https://advertising-api.amazon.com/sp/campaigns/list",
+                    headers={
+                        "Authorization": "Bearer " + access_token,
+                        "Amazon-Advertising-API-ClientId": client_id,
+                        "Amazon-Advertising-API-Scope": str(profile_id),
+                        "Accept": "application/vnd.spCampaign.v3+json",
+                        "Content-Type": "application/vnd.spCampaign.v3+json",
+                    },
+                    json=request_body,
+                )
+                if ads_response.status_code == 429:
+                    raise HTTPException(429, "Amazon Ads throttled campaign pagination; retry the read-only probe shortly")
+                safe_campaigns = [
+        {key: campaign.get(key) for key in ("campaignId", "name", "state", "targetingType", "startDate", "endDate") if key in campaign}
+        for campaign in campaigns_by_id.values()
     ]
+    has_more = bool(next_token)
     return {
         "status": "success",
         "region": region,
@@ -402,8 +394,268 @@ async def probe_campaigns(
         "profile_id": profile_id,
         "api": "Sponsored Products v3 campaign list",
         "campaign_count_returned": len(safe_campaigns),
-        "total_results": payload.get("totalResults"),
-        "has_more": bool(payload.get("nextToken")),
+        "total_results": total_results,
+        "pages_fetched": pages_fetched,
+        "pagination_complete": not has_more,
+        "has_more": has_more,
         "campaigns": safe_campaigns,
+        "read_only": True,
+    }
+
+
+@router.post("/reports/campaigns", dependencies=[Depends(require_token)])
+async def create_campaign_performance_report(
+    request: Request,
+    profile_id: int = Query(..., gt=0),
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    time_unit: str = Query("DAILY", pattern="^(DAILY|SUMMARY)$"),
+):
+    """Create a read-only Sponsored Products campaign performance report."""
+    if end_date < start_date:
+        raise HTTPException(400, "end_date must be on or after start_date")
+    if (end_date - start_date).days > 30:
+        raise HTTPException(400, "Campaign report range is limited to 31 calendar days per request")
+
+    s = get_settings()
+    client_id = _required(s.ADS_API_CLIENT_ID, "ADS_API_CLIENT_ID")
+    client_secret = _required(s.ADS_API_CLIENT_SECRET, "ADS_API_CLIENT_SECRET")
+    encryption_key = _required(s.ADS_TOKEN_ENCRYPTION_KEY, "ADS_TOKEN_ENCRYPTION_KEY")
+    async with request.app.state.engine.begin() as conn:
+        result = await conn.execute(text("""
+            SELECT refresh_token_ciphertext, profiles, scopes FROM public.amazon_ads_connections
+            WHERE tenant_id=:tenant_id AND region='na'
+        """), {"tenant_id": request.app.state.tenant_id})
+        connection = result.mappings().first()
+    if not connection:
+        raise HTTPException(404, "No North America Amazon Ads connection exists")
+    if "advertising::campaign_management" not in (connection["scopes"] or []):
+        raise HTTPException(403, "Stored Amazon Ads connection lacks campaign-management scope")
+    profiles = connection["profiles"] or []
+    if isinstance(profiles, str):
+        try:
+            profiles = json.loads(profiles)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(503, "Stored Amazon Ads profiles are unreadable") from exc
+    selected = next((p for p in profiles if int(p.get("profileId", 0)) == profile_id), None)
+    if not selected or selected.get("countryCode") != "US" or selected.get("accountInfo", {}).get("marketplaceStringId") != "ATVPDKIKX0DER":
+        raise HTTPException(400, "Reporting is restricted to the saved US HippoToys marketplace profile")
+    try:
+        refresh_token = decrypt_refresh_token(connection["refresh_token_ciphertext"], encryption_key)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(503, "The stored Amazon Ads refresh token could not be decrypted") from exc
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=8.0)) as client:
+            token_response = await client.post(REGIONS["na"]["token"], data={
+                "grant_type": "refresh_token", "refresh_token": refresh_token,
+                "client_id": client_id, "client_secret": client_secret,
+            }, headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
+            if token_response.status_code != 200:
+                raise HTTPException(502, f"Amazon refresh-token exchange failed (HTTP {token_response.status_code})")
+            token_data = token_response.json()
+            access_token = token_data.get("access_token")
+            if not access_token:
+                raise HTTPException(502, "Amazon refresh response did not include an access token")
+            if token_data.get("refresh_token"):
+                async with request.app.state.engine.begin() as conn:
+                    await conn.execute(text("""
+                        UPDATE public.amazon_ads_connections SET refresh_token_ciphertext=:ciphertext, updated_at=now()
+                        WHERE tenant_id=:tenant_id AND region='na'
+                    """), {"ciphertext": encrypt_refresh_token(token_data["refresh_token"], encryption_key),
+                           "tenant_id": request.app.state.tenant_id})
+            response = await client.post("https://advertising-api.amazon.com/reporting/reports", headers={
+                "Authorization": "Bearer " + access_token,
+                "Amazon-Advertising-API-ClientId": client_id,
+                "Amazon-Advertising-API-Scope": str(profile_id),
+                "Accept": "application/vnd.createasyncreportresponse.v3+json",
+                "Content-Type": "application/vnd.createasyncreportrequest.v3+json",
+            }, json={
+                "name": f"rankmyasin_sp_campaigns_{start_date.isoformat()}_{end_date.isoformat()}",
+                "startDate": start_date.isoformat(), "endDate": end_date.isoformat(),
+                "configuration": {
+                    "adProduct": "SPONSORED_PRODUCTS", "groupBy": ["campaign"],
+                    "columns": ["date", "campaignId", "campaignName", "campaignStatus",
+                                "impressions", "clicks", "cost", "sales7d", "purchases7d",
+                                "unitsSoldClicks7d", "campaignBudgetAmount", "campaignBudgetCurrencyCode"],
+                    "timeUnit": time_unit, "format": "GZIP_JSON",
+                },
+            })
+    except HTTPException:
+        raise
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "Could not reach Amazon Ads reporting") from exc
+    if response.status_code == 403:
+        raise HTTPException(403, "Amazon denied report access. This profile may also need Amazon Ads Reports view permission (nemo_report_view). No campaign settings were changed.")
+    if response.status_code == 429:
+        raise HTTPException(429, "Amazon Ads reporting is rate-limited; wait before creating another report")
+    if response.status_code not in (200, 202):
+        raise HTTPException(502, f"Amazon Ads report creation failed (HTTP {response.status_code})")
+    payload = response.json()
+    report_id = payload.get("reportId") if isinstance(payload, dict) else None
+    if not report_id:
+        raise HTTPException(502, "Amazon Ads returned no report ID")
+    return {
+        "status": payload.get("status", "PENDING"), "report_id": report_id,
+        "profile_id": profile_id, "marketplace": "US",
+        "report_type": "Sponsored Products campaign performance",
+        "start_date": start_date.isoformat(), "end_date": end_date.isoformat(),
+        "time_unit": time_unit,
+        "next_step": f"Poll /ads/reports/{report_id}?profile_id={profile_id} until COMPLETED, then request /ads/reports/{report_id}/insights?profile_id={profile_id}",
+        "read_only": True,
+    }
+
+
+async def _report_status_payload(request: Request, report_id: str, profile_id: int) -> tuple[dict[str, Any], str]:
+    s = get_settings()
+    client_id = _required(s.ADS_API_CLIENT_ID, "ADS_API_CLIENT_ID")
+    client_secret = _required(s.ADS_API_CLIENT_SECRET, "ADS_API_CLIENT_SECRET")
+    encryption_key = _required(s.ADS_TOKEN_ENCRYPTION_KEY, "ADS_TOKEN_ENCRYPTION_KEY")
+    async with request.app.state.engine.begin() as conn:
+        result = await conn.execute(text("""
+            SELECT refresh_token_ciphertext, profiles FROM public.amazon_ads_connections
+            WHERE tenant_id=:tenant_id AND region='na'
+        """), {"tenant_id": request.app.state.tenant_id})
+        connection = result.mappings().first()
+    if not connection:
+        raise HTTPException(404, "No North America Amazon Ads connection exists")
+    profiles = connection["profiles"] or []
+    if isinstance(profiles, str):
+        try:
+            profiles = json.loads(profiles)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(503, "Stored Amazon Ads profiles are unreadable") from exc
+    selected = next((p for p in profiles if int(p.get("profileId", 0)) == profile_id), None)
+    if not selected or selected.get("countryCode") != "US" or selected.get("accountInfo", {}).get("marketplaceStringId") != "ATVPDKIKX0DER":
+        raise HTTPException(400, "Reporting is restricted to the saved US HippoToys marketplace profile")
+    try:
+        refresh_token = decrypt_refresh_token(connection["refresh_token_ciphertext"], encryption_key)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(503, "The stored Amazon Ads refresh token could not be decrypted") from exc
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=8.0), follow_redirects=True) as client:
+            token_response = await client.post(REGIONS["na"]["token"], data={
+                "grant_type": "refresh_token", "refresh_token": refresh_token,
+                "client_id": client_id, "client_secret": client_secret,
+            }, headers={"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"})
+            if token_response.status_code != 200:
+                raise HTTPException(502, f"Amazon refresh-token exchange failed (HTTP {token_response.status_code})")
+            access_token = token_response.json().get("access_token")
+            if not access_token:
+                raise HTTPException(502, "Amazon refresh response did not include an access token")
+            response = await client.get(f"https://advertising-api.amazon.com/reporting/reports/{report_id}", headers={
+                "Authorization": "Bearer " + access_token,
+                "Amazon-Advertising-API-ClientId": client_id,
+                "Amazon-Advertising-API-Scope": str(profile_id),
+                "Accept": "application/vnd.getasyncreportresponse.v3+json",
+            })
+    except HTTPException:
+        raise
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "Could not reach Amazon Ads report status endpoint") from exc
+    if response.status_code == 403:
+        raise HTTPException(403, "Amazon denied report access; confirm Reports view permission for this advertiser")
+    if response.status_code == 429:
+        raise HTTPException(429, "Amazon Ads report polling is rate-limited; wait before polling again")
+    if response.status_code != 200:
+        raise HTTPException(502, f"Amazon Ads report status failed (HTTP {response.status_code})")
+    return response.json(), client_id
+
+
+@router.get("/reports/{report_id}", dependencies=[Depends(require_token)])
+async def get_campaign_report_status(request: Request, report_id: str, profile_id: int = Query(..., gt=0)):
+    payload, _ = await _report_status_payload(request, report_id, profile_id)
+    return {
+        "report_id": report_id, "status": payload.get("status"),
+        "url_available": bool(payload.get("url")),
+        "url_expiration": payload.get("urlExpirationTime"),
+        "failure_reason": payload.get("failureReason"), "read_only": True,
+    }
+
+
+@router.get("/reports/{report_id}/insights", dependencies=[Depends(require_token)])
+async def get_campaign_report_insights(request: Request, report_id: str, profile_id: int = Query(..., gt=0)):
+    payload, _ = await _report_status_payload(request, report_id, profile_id)
+    if payload.get("status") != "COMPLETED":
+        return {
+            "report_id": report_id, "status": payload.get("status"),
+            "failure_reason": payload.get("failureReason"),
+            "message": "Report is not ready; poll status and retry after Amazon completes processing.",
+            "read_only": True,
+        }
+    download_url = payload.get("url")
+    if not download_url:
+        raise HTTPException(502, "Amazon marked the report complete but returned no download URL")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=8.0), follow_redirects=True) as client:
+            downloaded = await client.get(download_url)
+            downloaded.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, "Could not download the completed Amazon Ads report") from exc
+    raw = downloaded.content
+    try:
+        if raw[:2] == bytes((31, 139)):
+            raw = gzip.decompress(raw)
+        rows = json.loads(raw.decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, "Amazon report file was not valid GZIP_JSON") from exc
+    if not isinstance(rows, list):
+        raise HTTPException(502, "Amazon report file did not contain a row array")
+
+    def number(row: dict[str, Any], key: str) -> float:
+        try:
+            return float(row.get(key) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    totals = {
+        "impressions": sum(number(row, "impressions") for row in rows),
+        "clicks": sum(number(row, "clicks") for row in rows),
+        "spend": sum(number(row, "cost") for row in rows),
+        "attributed_sales_7d": sum(number(row, "sales7d") for row in rows),
+        "attributed_orders_7d": sum(number(row, "purchases7d") for row in rows),
+        "units_sold_7d": sum(number(row, "unitsSoldClicks7d") for row in rows),
+    }
+    spend, sales = totals["spend"], totals["attributed_sales_7d"]
+    clicks, impressions = totals["clicks"], totals["impressions"]
+    totals["acos_pct"] = round(spend / sales * 100, 2) if sales > 0 else None
+    totals["roas"] = round(sales / spend, 3) if spend > 0 else None
+    totals["ctr_pct"] = round(clicks / impressions * 100, 3) if impressions > 0 else None
+    totals["cpc"] = round(spend / clicks, 2) if clicks > 0 else None
+    totals["click_to_order_pct"] = round(totals["attributed_orders_7d"] / clicks * 100, 2) if clicks > 0 else None
+
+    by_campaign: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        cid = str(row.get("campaignId") or "unknown")
+        item = by_campaign.setdefault(cid, {
+            "campaign_id": cid, "campaign_name": row.get("campaignName"),
+            "currency": row.get("campaignBudgetCurrencyCode"),
+            "impressions": 0, "clicks": 0, "spend": 0.0, "sales_7d": 0.0, "orders_7d": 0,
+        })
+        item["impressions"] += number(row, "impressions")
+        item["clicks"] += number(row, "clicks")
+        item["spend"] += number(row, "cost")
+        item["sales_7d"] += number(row, "sales7d")
+        item["orders_7d"] += number(row, "purchases7d")
+    campaigns = []
+    for item in by_campaign.values():
+        item["acos_pct"] = round(item["spend"] / item["sales_7d"] * 100, 2) if item["sales_7d"] > 0 else None
+        item["roas"] = round(item["sales_7d"] / item["spend"], 3) if item["spend"] > 0 else None
+        item["click_to_order_pct"] = round(item["orders_7d"] / item["clicks"] * 100, 2) if item["clicks"] > 0 else None
+        campaigns.append(item)
+    campaigns.sort(key=lambda item: item["spend"], reverse=True)
+    currencies = sorted({str(row.get("campaignBudgetCurrencyCode")) for row in rows if row.get("campaignBudgetCurrencyCode")})
+    return {
+        "report_id": report_id, "status": "COMPLETED", "row_count": len(rows),
+        "currencies_present": currencies,
+        "totals_are_comparable": len(currencies) <= 1,
+        "totals": totals if len(currencies) <= 1 else None,
+        "campaigns_by_spend": campaigns,
+        "interpretation_notes": [
+            "ACoS = ad spend / attributed sales; ROAS = attributed sales / ad spend.",
+            "Sponsored Products seller attribution in this report uses the 7-day click window.",
+            "Attributed sales are not total business sales; Seller Central total sales are required to calculate TACoS.",
+            "Amazon conversion attribution can be revised after the reporting date; refresh mature historical periods before making decisions.",
+        ],
         "read_only": True,
     }
