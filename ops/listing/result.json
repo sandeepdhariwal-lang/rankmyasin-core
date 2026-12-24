@@ -1,15 +1,13 @@
 {
   "action": "get",
   "http_status": 200,
-  "request_commit": "dd0473e04eadd48ac1279e5958cf957a113bb328",
+  "request_commit": "00ea93f8c05c934ad780d80a87c7785dd19db095",
   "response": {
-    "task_id": "ffb94a01-e0b8-4aa3-b407-79184bb0f58d",
-    "state": "SUCCESS",
-    "result": {
-      "week_start": "2026-12-13",
-      "sqp_rows_returned": 292,
-      "sp_api_sqp_weekly": 292,
-      "sp_api_traffic_weekly": 5
-    }
+    "status": "ok",
+    "db": true,
+    "redis": true,
+    "llm_mode": "live",
+    "ingest_mode": "sp_api",
+    "commit": "2df9914acf703f7792f1575937b70a7473a92c24"
   }
 }
