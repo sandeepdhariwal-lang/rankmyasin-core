@@ -23,6 +23,21 @@ from app.push_gates import Claim, FactLine, fact_sheet_hash, push_gates, truth_g
 from app.finops import warn_unpriced
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+
+class _RedactAdsOAuthCallbackQuery(logging.Filter):
+    """Prevent Uvicorn access logs from recording one-time OAuth codes and state values."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3:
+            request_path = args[2]
+            if isinstance(request_path, str) and "/ads/oauth/callback" in request_path:
+                record.args = (*args[:2], "/ads/oauth/callback", *args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactAdsOAuthCallbackQuery())
 s = get_settings()
 
 
@@ -62,6 +77,9 @@ app.include_router(rank_tracker_router, dependencies=[Depends(require_tracker_to
 
 from app.serp_import_api import router as serp_import_router
 app.include_router(serp_import_router, dependencies=[Depends(require_tracker_token)])
+
+from app.ads_api import router as ads_api_router
+app.include_router(ads_api_router)
 
 
 async def _asin_row(asin: str) -> dict:

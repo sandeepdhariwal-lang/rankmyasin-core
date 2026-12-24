@@ -13,46 +13,43 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # --- required infrastructure ---
-    DATABASE_URL: SecretStr  # Supabase Transaction Pooler URI (port 6543)
+    DATABASE_URL: SecretStr
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # --- LLM / embeddings ---
     GEMINI_API_KEY: SecretStr | None = None
-    OPENAI_API_KEY: SecretStr | None = None  # only if EMBEDDING_MODEL is text-embedding-3-small
-    # Google retires model names for new accounts; set these in Railway to switch without a deploy.
-    FLASH_MODEL: str = "gemini-3.5-flash-lite"   # high-volume extraction, intents, review mining, Rufus
-    PRO_MODEL: str = "gemini-3.1-pro-preview"    # COSMO critic + constrained rewrite
-    # Gemini 3.x: Google advises leaving temperature at its default; speed/cost is set with thinking_level.
+    OPENAI_API_KEY: SecretStr | None = None
+    FLASH_MODEL: str = "gemini-3.5-flash-lite"
+    PRO_MODEL: str = "gemini-3.1-pro-preview"
     FLASH_THINKING: Literal["minimal", "low", "medium", "high"] = "low"
     PRO_THINKING: Literal["minimal", "low", "medium", "high"] = "medium"
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIM: int = 1536
-    # SQL type the embedding parameter is cast to. Production: halfvec.
     EMBEDDING_SQL_TYPE: str = "extensions.halfvec"
 
     # --- Amazon SP-API ---
     SP_API_CLIENT_ID: SecretStr | None = None
     SP_API_CLIENT_SECRET: SecretStr | None = None
     SP_API_REFRESH_TOKEN: SecretStr | None = None
-    SP_API_SELLER_ID: SecretStr | None = None  # Seller Central > Settings > Account Info > Merchant Token
+    SP_API_SELLER_ID: SecretStr | None = None
     MARKETPLACE_ID: str = "ATVPDKIKX0DER"
 
+    # --- Amazon Ads API (separate LWA app from SP-API) ---
+    ADS_API_CLIENT_ID: SecretStr | None = None
+    ADS_API_CLIENT_SECRET: SecretStr | None = None
+    ADS_API_REDIRECT_URI: str = "https://rankmyasin-core-production.up.railway.app/ads/oauth/callback"
+    ADS_TOKEN_ENCRYPTION_KEY: SecretStr | None = None
+
     # --- modes ---
-    # fixture: everything from app/fixtures, no network. live: real APIs.
     LLM_MODE: Literal["live", "fixture"] = "fixture"
-    # sp_api: Listings Items API + SQP + Sales & Traffic reports (production)
-    # manual: listing text your team submits via POST /asins/{asin}/listing (testing without SP-API)
-    # fixture: test files only
     INGEST_MODE: Literal["sp_api", "manual", "fixture"] = "fixture"
 
     # --- tenancy / API ---
     TENANT_BRAND: str = "HippoToys"
-    API_TOKEN: SecretStr | None = None  # existing internal bearer token
-    CORE_GATEWAY_TOKEN: SecretStr | None = None  # dedicated server-to-server token for the Cloudflare Worker
-    CRAWLBASE_TOKEN: SecretStr | None = None  # authorized SERP acquisition provider
+    API_TOKEN: SecretStr | None = None
+    CORE_GATEWAY_TOKEN: SecretStr | None = None
+    CRAWLBASE_TOKEN: SecretStr | None = None
     ENVIRONMENT: Literal["development", "production"] = "development"
-    # Which process this is (start.sh reads the same variable). "tracker" is the RankMyASIN
-    # rank tracker + crawler service: it must not hold the SP-API app's credentials (D-016).
     SERVICE_ROLE: Literal["web", "worker", "beat", "tracker"] = "web"
     CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["https://app.rankmyasin.com"])
 
@@ -61,34 +58,32 @@ class Settings(BaseSettings):
     TOP_SQP_QUERIES: int = 50
     PROTECTED_KEYWORD_COUNT: int = 10
     LLM_CONCURRENCY: int = 4
-    LLM_RPM: int = 0  # client-side cap on Gemini requests/minute per worker process (0 = off; free tier: 12)
-    LLM_TIMEOUT_S: int = 360  # per Gemini request; 3.8 Flash has taken 4.5 min on the COSMO step
+    LLM_RPM: int = 0
+    LLM_TIMEOUT_S: int = 360
     REWRITE_MAX_ATTEMPTS: int = 3
-    # evaluation runner only (scripts/run_evals.py): total LLM spend allowed for one evaluation run
     EVAL_BUDGET_USD: float = 2.0
     RANKFORMER_MODEL_PATH: str | None = None
 
-    # --- free tier (public catalog data, any ASIN) ---
-    ANALYZER_VERSION: str = "v3.1"          # bump when prompts/rules change; invalidates the analysis cache
-    FREE_CACHE_DAYS: int = 7                # reuse a per-ASIN analysis while the listing text is unchanged
+    # --- free tier ---
+    ANALYZER_VERSION: str = "v3.1"
+    FREE_CACHE_DAYS: int = 7
     FREE_COMPETITORS: int = 5
     FREE_MAX_IMAGES: int = 7
-    TITLE_MAX_CHARS: int = 75               # Amazon title policy from 27 Jul 2026 (non-media)
+    TITLE_MAX_CHARS: int = 75
     ITEM_HIGHLIGHTS_MAX_CHARS: int = 125
     RUFUS_QUESTION_COUNT: int = 18
 
     # --- scheduler ---
     BEAT_TIMEZONE: str = "Asia/Kolkata"
-    # Amazon had not published the last Sun-Sat week by Monday 08:00 IST (21 Dec 2026); it was there by Wednesday.
     BEAT_DAY: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"] = "wed"
     BEAT_HOUR: int = 8
     BEAT_MINUTE: int = 0
 
-    # --- learning loop (app/learning_loop.py) ---
+    # --- learning loop ---
     LEARNING_ENABLED: bool = True
-    LEARNING_HOUR: int = 11                 # BEAT_DAY, after the weekly run has loaded the new SQP week
-    LEARNING_BATCH_SIZE: int = 20           # searches the owner judges per week
-    LEARNING_BUDGET_USD: float = 0.25       # LLM spend allowed for each labelling or scoring step
+    LEARNING_HOUR: int = 11
+    LEARNING_BATCH_SIZE: int = 20
+    LEARNING_BUDGET_USD: float = 0.25
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
@@ -103,7 +98,6 @@ class Settings(BaseSettings):
                     self.SP_API_SELLER_ID])
 
     def sp_api_credentials_present(self) -> list[str]:
-        """Names of SP-API credential variables set in this process (any non-empty value)."""
         return [name for name in SP_API_CREDENTIAL_VARS
                 if (v := getattr(self, name)) is not None and v.get_secret_value().strip()]
 
@@ -113,15 +107,12 @@ class Settings(BaseSettings):
 
 
 SP_API_CREDENTIAL_VARS = ("SP_API_CLIENT_ID", "SP_API_CLIENT_SECRET", "SP_API_REFRESH_TOKEN", "SP_API_SELLER_ID")
-# Variables the python-amazon-sp-api library reads straight from the environment.
 SP_API_LIBRARY_ENV_VARS = ("LWA_APP_ID", "LWA_CLIENT_SECRET", "SP_API_ACCESS_KEY", "SP_API_SECRET_KEY",
                            "SP_API_ROLE_ARN")
 
 
 def check_settings(s: Settings) -> None:
-    """Startup rules. Raises RuntimeError when the configuration is unsafe for this process."""
     if s.SERVICE_ROLE == "tracker":
-        # D-016: the crawler service never holds the private SP-API app's credentials.
         present = s.sp_api_credentials_present() + [
             name for name in SP_API_LIBRARY_ENV_VARS if os.environ.get(name, "").strip()]
         if present:
