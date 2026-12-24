@@ -1,13 +1,14 @@
 {
-  "action": "get",
+  "action": "ads_st_reports",
   "http_status": 200,
-  "request_commit": "00ea93f8c05c934ad780d80a87c7785dd19db095",
+  "request_commit": "a8f4049d8f281ecb44ca5927418f75a30dda39ec",
   "response": {
-    "status": "ok",
-    "db": true,
-    "redis": true,
-    "llm_mode": "live",
-    "ingest_mode": "sp_api",
-    "commit": "2df9914acf703f7792f1575937b70a7473a92c24"
+    "week_start": "2026-12-13",
+    "week_end": "2026-12-19",
+    "profile_id": 3014586972594929,
+    "search_terms_report_id": "4f22166b-cb81-4458-9aad-bd19c4aa747c",
+    "advertised_products_report_id": "feeb2af1-65a8-403c-8799-3497fcc49686",
+    "read_only": true,
+    "next_step": "POST /ads/search-terms/ingest with both report ids once Amazon completes them"
   }
 }
