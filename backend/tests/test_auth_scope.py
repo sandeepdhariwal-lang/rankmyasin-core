@@ -104,6 +104,10 @@ def test_core_app_gateway_token_opens_only_track_routes(monkeypatch):
     for method, path in ops:
         if path == "/health":
             continue
+        if path == "/ads/oauth/callback":
+            # Amazon must be able to reach the callback without an API bearer token.
+            assert client.get(path).status_code == 400
+            continue
         if path.startswith("/track"):
             # Accepted by auth; fails later (422 body / 503 no storage), never 401.
             assert client.request(method, path, headers=gateway, json={}).status_code != 401, (method, path)
