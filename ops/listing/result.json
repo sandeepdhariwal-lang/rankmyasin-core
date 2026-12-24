@@ -1,13 +1,13 @@
 {
   "action": "ads_st_reports",
   "http_status": 200,
-  "request_commit": "3f437021d2f4dfee2bf9219c5dff725f3e18a38d",
+  "request_commit": "e6f26cbab443eecf46cb9eff47f276ff36a4bd5b",
   "response": {
-    "week_start": "2026-11-01",
-    "week_end": "2026-11-07",
+    "week_start": "2026-11-08",
+    "week_end": "2026-11-14",
     "profile_id": 3014586972594929,
-    "search_terms_report_id": "cf1669f5-e708-4a82-bdaa-7f3cb1ee7910",
-    "advertised_products_report_id": "0f5333ab-5083-4155-b9e2-2c317f058014",
+    "search_terms_report_id": "f12d21ec-eaec-4bc2-8016-66a5d78c9e3f",
+    "advertised_products_report_id": "f9456834-1260-407b-ae6c-9ccaff970bdd",
     "read_only": true,
     "next_step": "POST /ads/search-terms/ingest with both report ids once Amazon completes them"
   }
