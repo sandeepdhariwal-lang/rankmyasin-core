@@ -67,6 +67,7 @@ async def health():
            "crawler_configured": s.crawler_configured,
            "daily_crawl": ({"asin": s.DAILY_CRAWL_ASIN, "keyword": s.DAILY_CRAWL_KEYWORD,
                             "marketplace": s.DAILY_CRAWL_MARKETPLACE, "pages": s.DAILY_CRAWL_PAGES,
+                            "every_hours": s.DAILY_CRAWL_EVERY_HOURS,
                             "at": f"{s.DAILY_CRAWL_TIME} {s.BEAT_TIMEZONE}"}
                            if s.DAILY_CRAWL_ENABLED else None),
            "commit": os.environ.get("RAILWAY_GIT_COMMIT_SHA") or None}

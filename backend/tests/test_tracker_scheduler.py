@@ -78,3 +78,25 @@ def test_run_once_never_raises(monkeypatch):
     assert asyncio.run(ts.run_once(_app(), _body()))["status"] == 409
     monkeypatch.setattr(serp_import_api, "run_provider_collection", boom)
     assert asyncio.run(ts.run_once(_app(), _body()))["status"] is None
+
+
+def test_twelve_hour_schedule():
+    at = "23:45"
+    assert ts.next_run(datetime(2026, 12, 25, 5, 0, tzinfo=IST), at, IST, 12) == datetime(2026, 12, 25, 11, 45, tzinfo=IST)
+    assert ts.next_run(datetime(2026, 12, 25, 11, 45, tzinfo=IST), at, IST, 12) == datetime(2026, 12, 25, 23, 45, tzinfo=IST)
+    assert ts.last_run(datetime(2026, 12, 25, 5, 0, tzinfo=IST), at, IST, 12) == datetime(2026, 12, 24, 23, 45, tzinfo=IST)
+    assert ts.next_run(datetime(2026, 12, 25, 5, 0, tzinfo=IST), at, IST, 24) == datetime(2026, 12, 25, 23, 45, tzinfo=IST)
+
+
+def test_slot_start():
+    assert ts.slot_start(datetime(2026, 12, 25, 11, 45, tzinfo=IST), IST) == datetime(2026, 12, 25, 0, 0, tzinfo=IST)
+    assert ts.slot_start(datetime(2026, 12, 24, 23, 45, tzinfo=IST), IST) == datetime(2026, 12, 24, 12, 0, tzinfo=IST)
+
+
+def test_run_sample_never_raises(monkeypatch):
+    async def busy(body, *, engine, redis, slot_start):
+        raise HTTPException(409, "a rank sample for this keyword already exists for this 12-hour slot")
+
+    monkeypatch.setattr(serp_import_api, "run_rank_sample", busy)
+    slot = datetime(2026, 12, 25, 0, 0, tzinfo=IST)
+    assert asyncio.run(ts.run_sample(_app(), _body(), slot))["status"] == 409

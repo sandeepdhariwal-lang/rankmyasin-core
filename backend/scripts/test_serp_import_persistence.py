@@ -200,6 +200,8 @@ async def _run() -> None:
         }))
     finally:
         async with engine.begin() as conn:
+            # Rank history is delete-protected; this test opts in for its own cleanup only.
+            await conn.execute(text("SET LOCAL rankmyasin.allow_rank_delete = 'on'"))
             await conn.execute(text("""
                 DELETE FROM public.public_serp_snapshots
                 WHERE keyword = :keyword AND marketplace = 'US' AND captured_date = :captured_date
