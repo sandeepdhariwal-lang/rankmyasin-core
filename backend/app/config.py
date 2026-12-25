@@ -84,6 +84,10 @@ class Settings(BaseSettings):
     DAILY_CRAWL_MARKETPLACE: Literal["US", "UK", "DE", "AU"] = "US"
     DAILY_CRAWL_PAGES: int = Field(default=1, ge=1, le=2)
     DAILY_CRAWL_TIME: str = Field(default="09:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    # 24: one official daily reading. 12: a rank sample every 12 hours (DAILY_CRAWL_TIME and
+    # 12 hours later) stored in public.rank_samples; the first sample of each day also
+    # becomes that day's official reading, so the daily history needs no extra request.
+    DAILY_CRAWL_EVERY_HOURS: Literal[12, 24] = 24
 
     # --- scheduler ---
     BEAT_TIMEZONE: str = "Asia/Kolkata"

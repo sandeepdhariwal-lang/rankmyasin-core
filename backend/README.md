@@ -64,7 +64,11 @@ The tracker service can collect one tracked ASIN and keyword once a day, through
 - `DAILY_CRAWL_MARKETPLACE` (default `US`), `DAILY_CRAWL_PAGES` (default `1`, at most `2`)
 - `DAILY_CRAWL_TIME` (default `09:00`, in `BEAT_TIMEZONE`, default Asia/Kolkata)
 
-If the service starts after today's time and today's collection is missing, it runs once at start-up. `/health` shows the configured target under `daily_crawl`; each run is logged by `app.tracker_scheduler`.
+- `DAILY_CRAWL_EVERY_HOURS` (default `24`; `12` takes a rank sample at `DAILY_CRAWL_TIME` and 12 hours later)
+
+With `DAILY_CRAWL_EVERY_HOURS=12`, each run stores organic and sponsored ranks in `public.rank_samples` (one row per ASIN per 12-hour slot, slots starting 00:00 and 12:00 in `BEAT_TIMEZONE`). The first run of each day also records that day's official reading from the same pages, so the daily rank history, its one-per-day keys and the status alerts are unchanged and need no extra request. Read the samples with `GET /track/provider/samples?email=&asin=&keyword=&marketplace=US&days=7` (gateway token; the ASIN and keyword must be tracked by that email).
+
+If the service starts after the most recent scheduled time and that reading is missing, it runs once at start-up. `/health` shows the configured target under `daily_crawl`; each run is logged by `app.tracker_scheduler`.
 
 The database migration 20261218140000_phase1_dual_rank_observations.sql adds sponsored-result depth and per-ASIN sponsored rank persistence. Apply it before deploying this code version.
 
