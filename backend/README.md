@@ -64,7 +64,7 @@ The tracker service can collect one tracked ASIN and keyword once a day, through
 - `DAILY_CRAWL_MARKETPLACE` (default `US`), `DAILY_CRAWL_PAGES` (default `1`, at most `2`)
 - `DAILY_CRAWL_TIME` (default `09:00`, in `BEAT_TIMEZONE`, default Asia/Kolkata)
 
-- `DAILY_CRAWL_EVERY_HOURS` (default `24`; `12` takes a rank sample at `DAILY_CRAWL_TIME` and 12 hours later)
+- `DAILY_CRAWL_EVERY_HOURS` (default `12`: a rank sample at `DAILY_CRAWL_TIME` and 12 hours later; `24` crawls once a day)
 
 Crawled ranks are kept permanently. They are stored by keyword, marketplace and ASIN, not by tracker, so pausing or removing a tracker leaves them in place and re-adding it shows the full history again. A database guard (`20261225020000_rank_history_keep.sql`) blocks DELETE and TRUNCATE on `serp_import_batches`, `serp_import_result_rows`, `public_serp_snapshots` and `rank_samples`; a deliberate cleanup must run `SET LOCAL rankmyasin.allow_rank_delete = 'on'` in its own transaction.
 

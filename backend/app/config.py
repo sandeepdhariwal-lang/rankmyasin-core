@@ -87,7 +87,7 @@ class Settings(BaseSettings):
     # 24: one official daily reading. 12: a rank sample every 12 hours (DAILY_CRAWL_TIME and
     # 12 hours later) stored in public.rank_samples; the first sample of each day also
     # becomes that day's official reading, so the daily history needs no extra request.
-    DAILY_CRAWL_EVERY_HOURS: Literal[12, 24] = 24
+    DAILY_CRAWL_EVERY_HOURS: Literal[12, 24] = 12
 
     # --- scheduler ---
     BEAT_TIMEZONE: str = "Asia/Kolkata"
