@@ -312,14 +312,18 @@ async def get_free(report_id: UUID):
 
 @app.get("/catalog/probe", dependencies=[Depends(require_token)])
 async def catalog_probe(asins: str = Query(..., description="comma-separated ASINs, max 10"),
+                        marketplace: Literal["US", "UK", "DE", "AU"] = "US",
                         keywords: str | None = Query(None, description="optional: find top competitor ASINs"),
                         limit: int = Query(5, ge=1, le=10)):
     """Read-only test: what the Catalog Items API returns for ANY ASIN (free-tier data source)."""
     if s.INGEST_MODE != "sp_api":
         raise HTTPException(409, "catalog probe needs INGEST_MODE=sp_api")
     lst = [a.strip().upper() for a in asins.split(",") if a.strip()][:10]
+    from app.sp_api_connections import MARKETPLACE_CONFIG, load_sp_api_connection
     from app.layers.catalog_probe import CatalogProbe
-    return await CatalogProbe(s).run(lst, keywords, limit)
+    marketplace_id, _ = MARKETPLACE_CONFIG[marketplace]
+    connection = await load_sp_api_connection(app.state.engine, s, app.state.tenant_id, marketplace_id)
+    return await CatalogProbe(s, connection).run(lst, keywords, limit)
 
 
 class ApproveBody(BaseModel):
@@ -367,7 +371,7 @@ async def live_listing(asin: str):
     """Read-only: the editable fields as Amazon holds them now, with SKU and product type."""
     row = await _own_asin_row(asin)
     try:
-        found = await _pusher().find(row["asin"])
+        found = await (await _pusher(row)).find(row["asin"])
     except LookupError as e:
         raise HTTPException(404, str(e))
     return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"],
@@ -388,10 +392,11 @@ async def listing_attributes(asin: str):
 
 @app.get("/product-types/{product_type}/definition", dependencies=[Depends(require_token)])
 async def product_type_definition(product_type: str,
+                                  marketplace_id: str = Query("ATVPDKIKX0DER"),
                                   requirements: Literal["LISTING", "LISTING_PRODUCT_ONLY", "LISTING_OFFER_ONLY"] = "LISTING"):
     """Read-only: Amazon's attribute definitions (JSON Schema) for a product type, e.g. TEETHER."""
     from app.listing_push import product_type_definition as ptd
-    return await ptd(_pusher(), product_type.upper(), requirements)
+    return await ptd(await _pusher(marketplace_id=marketplace_id), product_type.upper(), requirements)
 
 
 class ListingChangeBody(BaseModel):
@@ -419,7 +424,7 @@ async def check_listing_change(asin: str, body: ListingCheckBody):
     from app.listing_push import build_attribute_patches, build_patches, changed_fields, diff, validate_proposed
     problems = [p for p in validate_proposed(body.proposed) if p != "nothing to change"] if body.proposed else []
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
     except LookupError as e:
@@ -476,7 +481,7 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
     if problems:
         raise HTTPException(422, problems)
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
     except LookupError as e:
@@ -573,7 +578,7 @@ async def approve_listing_change(change_id: UUID, body: PushApproveBody):
 
     from app.listing_push import changed_fields, has_errors
     async with app.state.engine.begin() as conn:
-        ch = await fetch_one(conn, """SELECT c.*, a.asin FROM public.listing_changes c JOIN public.asins a USING (asin_id)
+        ch = await fetch_one(conn, """SELECT c.*, a.asin, a.marketplace_id FROM public.listing_changes c JOIN public.asins a USING (asin_id)
                                       WHERE c.change_id=:c AND c.tenant_id=:t FOR UPDATE""",
                              c=change_id, t=app.state.tenant_id)
         if not ch:
@@ -594,7 +599,7 @@ async def approve_listing_change(change_id: UUID, body: PushApproveBody):
             blocks.append("TRUTH: the fact sheet changed since this change was proposed; propose it again")
         if blocks:
             raise HTTPException(409, {"blocks": blocks})
-        pusher = _pusher()
+        pusher = await _pusher({"marketplace_id": ch["marketplace_id"]})
         found = await pusher.find(ch["asin"])
         if found["sku"] != ch["sku"]:
             raise HTTPException(409, "the listing's SKU changed since the preview; preview again")
@@ -717,7 +722,7 @@ async def create_intentgraph_run(asin: str):
     from app.intentgraph_run import ENGINE_RELEASE, build_run
     from app.listing_push import product_type_definition as ptd
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
     except LookupError as e:
@@ -785,7 +790,7 @@ async def gold_eval(asin: str):
     """Label the gold queries with the engine on the live listing and report agreement. Read-only on Amazon."""
     from app.gold_eval import run_gold_eval
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
         return await run_gold_eval(app.state.engine, app.state.redis, row["asin"], found)
@@ -824,13 +829,20 @@ async def sqp_backfill(body: BackfillBody):
     from app.worker import backfill_week
     if s.INGEST_MODE != "sp_api":
         raise HTTPException(409, "backfill needs INGEST_MODE=sp_api")
-    asins = sorted({a.strip().upper() for a in body.asins})
-    for a in asins:
-        await _own_asin_row(a)
+    grouped: dict[str, list[str]] = {}
+    for a in sorted({a.strip().upper() for a in body.asins}):
+        row = await _own_asin_row(a)
+        grouped.setdefault(row["marketplace_id"], []).append(a)
     newest, _ = last_full_week()
     weeks = [(newest - timedelta(days=7 * i)).isoformat() for i in range(body.skip_weeks, body.skip_weeks + body.weeks)]
-    tasks = {w: backfill_week.apply_async((asins, w), countdown=i * body.spacing_s).id for i, w in enumerate(weeks)}
-    return {"asins": asins, "weeks": weeks, "tasks": tasks}
+    tasks = {}
+    index = 0
+    for marketplace_id, market_asins in grouped.items():
+        for week in weeks:
+            tasks[f"{marketplace_id}:{week}"] = backfill_week.apply_async(
+                (market_asins, week, marketplace_id), countdown=index * body.spacing_s).id
+            index += 1
+    return {"asins_by_marketplace": grouped, "weeks": weeks, "tasks": tasks}
 
 
 @app.get("/ops/tasks/{task_id}", dependencies=[Depends(require_token)])
@@ -846,18 +858,19 @@ async def readback_listing_change(change_id: UUID):
     """Re-read the live listing and record whether every proposed field now matches."""
     from app.listing_push import compare_attribute_readback, compare_readback
     async with app.state.engine.begin() as conn:
-        ch = await fetch_one(conn, """SELECT c.change_id, c.status, c.proposed, a.asin FROM public.listing_changes c
+        ch = await fetch_one(conn, """SELECT c.change_id, c.status, c.proposed, a.asin, a.marketplace_id FROM public.listing_changes c
                                       JOIN public.asins a USING (asin_id) WHERE c.change_id=:c AND c.tenant_id=:t""",
                              c=change_id, t=app.state.tenant_id)
     if not ch:
         raise HTTPException(404, "change not found")
     if ch["status"] not in ("submitted", "verified", "mismatch"):
         raise HTTPException(409, f"change is {ch['status']}; nothing was pushed")
-    found = await _pusher().find(ch["asin"])
+    pusher = await _pusher({"marketplace_id": ch["marketplace_id"]})
+    found = await pusher.find(ch["asin"])
     text_fields = {k: v for k, v in ch["proposed"].items() if k != "_attributes"}
     rb = compare_readback(text_fields, found["current"])
     if ch["proposed"].get("_attributes"):
-        mp = _pusher().marketplace_id
+        mp = pusher.marketplace_id
         rb["fields"].update(compare_attribute_readback(ch["proposed"]["_attributes"], found["attributes"], mp))
         rb["all_match"] = all(f["matches"] for f in rb["fields"].values())
     async with app.state.engine.begin() as conn:
