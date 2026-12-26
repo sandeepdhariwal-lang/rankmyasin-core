@@ -286,7 +286,7 @@ async def _upsert_sqp(ctx: RunContext, rows: list[dict]) -> int:
 async def _upsert_traffic(ctx: RunContext, rows: list[dict], asin_filter: str | None = None) -> int:
     async with ctx.engine.begin() as conn:
         asin_map = {r["asin"]: r["asin_id"] for r in await fetch_all(
-            conn, "SELECT asin, asin_id FROM public.asins WHERE tenant_id = :t", t=ctx.tenant_id)}
+            conn, "SELECT asin, asin_id FROM public.asins WHERE tenant_id = :t AND marketplace_id = :m", t=ctx.tenant_id, m=ctx.marketplace_id)}
         n = 0
         for r in rows:
             a = r.get("asin", asin_filter)
@@ -379,8 +379,8 @@ async def run_layer1a(ctx: RunContext) -> bool:
         week = last_full_week()
         async with ctx.engine.begin() as conn:
             asins = [r["asin"] for r in await fetch_all(
-                conn, "SELECT asin FROM public.asins WHERE tenant_id=:t AND is_monitored AND NOT is_competitor",
-                t=ctx.tenant_id)]
+                conn, "SELECT asin FROM public.asins WHERE tenant_id=:t AND marketplace_id=:m AND is_monitored AND NOT is_competitor",
+                t=ctx.tenant_id, m=ctx.marketplace_id)]
         await _upsert_sqp(ctx, await client.sqp_week(asins, week))
         await _upsert_traffic(ctx, await client.sales_traffic_week(week))
         serp, reviews = [], []
