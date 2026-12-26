@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from types import SimpleNamespace
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -83,8 +85,7 @@ class _Engine:
         yield _Connection(self.row)
 
 
-@pytest.mark.asyncio
-async def test_revoked_registry_connection_does_not_fall_back_to_legacy_us() -> None:
+def test_revoked_registry_connection_does_not_fall_back_to_legacy_us() -> None:
     tenant_id = uuid4()
     marketplace_id = MARKETPLACE_CONFIG["US"][0]
     settings = SimpleNamespace(
@@ -102,11 +103,10 @@ async def test_revoked_registry_connection_does_not_fall_back_to_legacy_us() -> 
         "status": "revoked",
     }
     with pytest.raises(LookupError, match="is revoked"):
-        await load_sp_api_connection(_Engine(row), settings, tenant_id, marketplace_id)
+        asyncio.run(load_sp_api_connection(_Engine(row), settings, tenant_id, marketplace_id))
 
 
-@pytest.mark.asyncio
-async def test_active_registry_connection_is_used_instead_of_legacy_us() -> None:
+def test_active_registry_connection_is_used_instead_of_legacy_us() -> None:
     tenant_id = uuid4()
     marketplace_id = MARKETPLACE_CONFIG["US"][0]
     settings = SimpleNamespace(
@@ -123,6 +123,6 @@ async def test_active_registry_connection_is_used_instead_of_legacy_us() -> None
         "refresh_token_ciphertext": encrypt_refresh_token("registry-refresh-token", settings, tenant_id, marketplace_id),
         "status": "active",
     }
-    connection = await load_sp_api_connection(_Engine(row), settings, tenant_id, marketplace_id)
+    connection = asyncio.run(load_sp_api_connection(_Engine(row), settings, tenant_id, marketplace_id))
     assert connection.seller_id == "registry-seller"
     assert connection.refresh_token == "registry-refresh-token"
