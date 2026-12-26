@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     # --- tenancy / API ---
     TENANT_BRAND: str = "HippoToys"
     API_TOKEN: SecretStr | None = None
+    MCP_API_TOKEN: SecretStr | None = None  # dedicated bearer secret for read-only MCP only
     CORE_GATEWAY_TOKEN: SecretStr | None = None
     CRAWLBASE_TOKEN: SecretStr | None = None
     ENVIRONMENT: Literal["development", "production"] = "development"
