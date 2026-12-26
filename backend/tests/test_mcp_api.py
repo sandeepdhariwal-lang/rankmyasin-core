@@ -20,7 +20,7 @@ def test_sales_traffic_optional_filters_have_explicit_postgres_types():
 
 def test_search_query_performance_optional_filters_have_explicit_postgres_types():
     source = MCP_API_SOURCE.read_text()
-    assert "CAST(:asin AS text) IS NULL" in source
-    assert "a.asin = CAST(:asin AS text)" in source
+    assert source.count("CAST(:asin AS text) IS NULL") == 2
+    assert source.count("a.asin = CAST(:asin AS text)") == 2
     assert "CAST(:week AS date) IS NULL" in source
     assert "q.week_start_date = CAST(:week AS date)" in source
