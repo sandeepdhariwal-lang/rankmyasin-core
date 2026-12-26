@@ -7,7 +7,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from sqlalchemy import text
 
-mcp_server = FastMCP("RankMyASIN", stateless_http=True, json_response=True)
+mcp_server = FastMCP("RankMyASIN", stateless_http=True, json_response=True, host="0.0.0.0")
 
 _engine = None
 _tenant_id = None
