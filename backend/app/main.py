@@ -87,7 +87,7 @@ async def protect_mcp_endpoint(request, call_next):
     return await call_next(request)
 
 
-app.mount("/mcp", mcp_server.streamable_http_app())
+app.mount("/mcp", mcp_server.streamable_http_app(streamable_http_path="/"))
 
 
 # Register the specific /track/groups routes before /track/{asin}; otherwise
