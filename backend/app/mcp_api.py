@@ -144,7 +144,7 @@ async def get_search_query_performance(
             FROM public.sp_api_sqp_weekly q
             JOIN public.asins a ON a.asin_id = q.asin_id
             WHERE q.tenant_id = :tenant_id AND a.marketplace_id = :marketplace_id
-              AND (:asin IS NULL OR a.asin = :asin)
+              AND (CAST(:asin AS text) IS NULL OR a.asin = CAST(:asin AS text))
               AND (CAST(:week AS date) IS NULL OR q.week_start_date = CAST(:week AS date))
             ORDER BY q.week_start_date DESC, q.query_volume DESC NULLS LAST
             LIMIT :limit
