@@ -33,3 +33,15 @@ Migration `20261226010000_sp_api_marketplace_connections.sql` adds `public.sp_ap
 
 ## Authentication decision still required
 The user confirmed all four Claude Projects are under the same Claude account. It has not yet been independently confirmed that all four should use the same RankMyASIN login. The MCP endpoint must not infer tenant identity from a caller-supplied marketplace or project label. Bind it to a verified RankMyASIN principal/tenant before enabling data tools.
+
+
+## Current branch checkpoint (2026-12-26)
+- Added `backend/app/mcp_api.py` with four read-only tools: `get_marketplaces`, `list_asins`, `get_sales_traffic_summary`, and `get_search_query_performance`.
+- Mounted the MCP Streamable HTTP transport at `/mcp` in the existing FastAPI app.
+- Added a dedicated `MCP_API_TOKEN` setting and request guard. The endpoint rejects requests without that secret; it does not accept `API_TOKEN` or `CORE_GATEWAY_TOKEN`. It is disabled on `SERVICE_ROLE=tracker`.
+- Added marketplace mapping contract tests.
+- The SDK dependency is constrained to `mcp>=1.30,<2` to retain the v1 FastMCP API while avoiding the affected older v1 session-management releases. The official SDK's v2 is a breaking API line; a separate upgrade can be evaluated later.
+- The MCP tools read only already-ingested tenant rows. They do not yet authorize new SP-API connections, fetch live SP-API data, or make the existing ingestion pipeline marketplace-aware.
+- Automated tests and a Railway preview deployment have not yet been run. Do not deploy this branch to production until CI, migration review, and end-to-end MCP authentication have passed.
+- Four Claude Projects should use the same endpoint and same dedicated MCP bearer secret. Each Project's instructions should set its default marketplace (US, UK, DE, AU); callers may still explicitly pass a marketplace to tools, so project instructions are defaults rather than hard security boundaries.
+- Railway setup required later: configure `MCP_API_TOKEN` as a strong random secret on the web service only. Do not paste it into chat, commit it, or add it to the tracker service.
