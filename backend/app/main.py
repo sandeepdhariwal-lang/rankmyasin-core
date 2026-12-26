@@ -5,11 +5,13 @@ import json
 from datetime import datetime, timedelta
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, AsyncExitStack
+import hmac
 from typing import Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
@@ -21,6 +23,7 @@ from app.config import get_settings
 from app.db import fetch_all, fetch_one, insert, make_engine
 from app.push_gates import Claim, FactLine, fact_sheet_hash, push_gates, truth_gate
 from app.finops import warn_unpriced
+from app.mcp_api import configure_runtime, mcp_server
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -50,6 +53,7 @@ async def lifespan(app: FastAPI):
     if not t:
         raise RuntimeError(f"tenant {s.TENANT_BRAND!r} not found; run sql/002_seed_hippotoys.sql")
     app.state.tenant_id = t["tenant_id"]
+    configure_runtime(app.state.engine, app.state.tenant_id)
     warn_unpriced(s)
     if s.crawler_configured and s.sp_api_credentials_present():
         # D-016: crawler credentials and jobs belong on the separate tracker service
@@ -57,7 +61,9 @@ async def lifespan(app: FastAPI):
         logging.getLogger("app.main").error(
             "CRAWLBASE_TOKEN is set alongside SP-API credentials in this service. Move CRAWLBASE_TOKEN "
             "(and CRAWLBASE_JAVASCRIPT_TOKEN) to the tracker service; see README 'Rank tracker service'.")
-    yield
+    async with AsyncExitStack() as stack:
+        await stack.enter_async_context(mcp_server.session_manager.run())
+        yield
     await app.state.redis.aclose()
     await app.state.engine.dispose()
 
@@ -65,6 +71,23 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="IntentGraph AI (RankMyASIN)", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=s.CORS_ORIGINS, allow_credentials=True,
                    allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+
+@app.middleware("http")
+async def protect_mcp_endpoint(request, call_next):
+    """Require a dedicated MCP bearer secret; never accept API_TOKEN or tracker tokens."""
+    if request.url.path == "/mcp" or request.url.path.startswith("/mcp/"):
+        expected = s.MCP_API_TOKEN.get_secret_value().strip() if s.MCP_API_TOKEN else ""
+        header = request.headers.get("authorization", "")
+        supplied = header[7:].strip() if header.lower().startswith("bearer ") else ""
+        if s.SERVICE_ROLE == "tracker" or not expected:
+            return JSONResponse({"detail": "MCP endpoint is not enabled"}, status_code=404)
+        if not supplied or not hmac.compare_digest(supplied.encode(), expected.encode()):
+            return JSONResponse({"detail": "invalid or missing MCP bearer token"}, status_code=401,
+                                headers={"WWW-Authenticate": "Bearer"})
+    return await call_next(request)
+
+
+app.mount("/mcp", mcp_server.streamable_http_app())
 
 
 # Register the specific /track/groups routes before /track/{asin}; otherwise
