@@ -67,16 +67,24 @@ def last_full_week(today: date | None = None) -> tuple[date, date]:
 
 
 class SPAPIClient:
-    def __init__(self, settings):
+    def __init__(self, settings, connection=None):
         from sp_api.base import Marketplaces
+        if connection is None:
+            refresh_token = settings.SP_API_REFRESH_TOKEN.get_secret_value()
+            self.marketplace_id = settings.MARKETPLACE_ID
+            self.seller_id = settings.SP_API_SELLER_ID.get_secret_value()
+            code = "US"
+        else:
+            refresh_token = connection.refresh_token
+            self.marketplace_id = connection.marketplace_id
+            self.seller_id = connection.seller_id
+            code = connection.marketplace_code
         self.credentials = dict(
-            refresh_token=settings.SP_API_REFRESH_TOKEN.get_secret_value(),
+            refresh_token=refresh_token,
             lwa_app_id=settings.SP_API_CLIENT_ID.get_secret_value(),
             lwa_client_secret=settings.SP_API_CLIENT_SECRET.get_secret_value(),
         )
-        self.marketplace = Marketplaces.US
-        self.marketplace_id = settings.MARKETPLACE_ID
-        self.seller_id = settings.SP_API_SELLER_ID.get_secret_value()
+        self.marketplace = getattr(Marketplaces, code)
 
     def _reports(self):
         from sp_api.api import ReportsV2
@@ -309,6 +317,10 @@ async def _latest_manual_snapshot(ctx: RunContext) -> dict | None:
 async def run_layer1a(ctx: RunContext) -> bool:
     """Returns False when the hash gate says the PDP is unchanged (run should stop)."""
     s = ctx.settings
+    connection = None
+    if s.INGEST_MODE == "sp_api":
+        from app.sp_api_connections import load_sp_api_connection
+        connection = await load_sp_api_connection(ctx.engine, s, ctx.tenant_id, ctx.marketplace_id)
     fixture = load_fixture(ctx.asin) if s.INGEST_MODE == "fixture" else None
 
     # --- 1-3 (manual): reuse the snapshot your team submitted; no new snapshot row
@@ -329,7 +341,7 @@ async def run_layer1a(ctx: RunContext) -> bool:
         if fixture:
             pdp, source = dict(fixture["pdp"]), "fixture"
         else:  # sp_api
-            pdp, source = await SPAPIClient(s).listing(ctx.asin), "sp_api_listings"
+            pdp, source = await SPAPIClient(s, connection).listing(ctx.asin), "sp_api_listings"
         pdp.setdefault("bullets", [])
         h = content_hash(pdp)
 
@@ -363,7 +375,7 @@ async def run_layer1a(ctx: RunContext) -> bool:
         await _upsert_traffic(ctx, [{"asin": ctx.asin, **t} for t in fixture.get("traffic_weekly", [])])
         serp, reviews = fixture.get("serp", []), fixture.get("reviews_qa", [])
     elif s.INGEST_MODE == "sp_api":
-        client = SPAPIClient(s)
+        client = SPAPIClient(s, connection)
         week = last_full_week()
         async with ctx.engine.begin() as conn:
             asins = [r["asin"] for r in await fetch_all(
