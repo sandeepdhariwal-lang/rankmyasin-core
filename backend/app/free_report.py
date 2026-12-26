@@ -55,12 +55,10 @@ class FixtureCatalogClient:
         return {a: p[a] for a in asins if a in p}
 
 
-def _client(s, marketplace_id: str):
+def _client(s, marketplace_id: str, connection=None):
     if s.INGEST_MODE == "fixture":
         return FixtureCatalogClient(marketplace_id)
-    if not s.sp_api_ready:
-        raise RuntimeError("free reports need the app's SP-API credentials (SP_API_* variables)")
-    return CatalogClient(s, marketplace_id)
+    return CatalogClient(s, marketplace_id, connection=connection)
 
 
 # ------------------------------------------------------------------ helpers
@@ -205,7 +203,11 @@ async def run_free_report(engine: AsyncEngine, report_id: UUID | str) -> dict:
 
 async def _build(engine: AsyncEngine, s, llm: LLMGateway, row: dict) -> dict:
     mp, asin = row["marketplace_id"], row["asin"]
-    client = _client(s, mp)
+    connection = None
+    if s.INGEST_MODE == "sp_api":
+        from app.sp_api_connections import load_sp_api_connection
+        connection = await load_sp_api_connection(engine, s, row["tenant_id"], mp)
+    client = _client(s, mp, connection)
     target = await asyncio.to_thread(client.get_item, asin)
     target["marketplace_id"] = mp
     if not target["pdp"]["title"]:
