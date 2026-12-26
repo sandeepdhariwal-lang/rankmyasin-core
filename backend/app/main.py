@@ -139,7 +139,7 @@ app.include_router(ads_search_terms_router)
 
 async def _asin_row(asin: str) -> dict:
     async with app.state.engine.begin() as conn:
-        row = await fetch_one(conn, "SELECT asin_id, asin FROM public.asins WHERE tenant_id=:t AND asin=:a",
+        row = await fetch_one(conn, "SELECT asin_id, asin, marketplace_id FROM public.asins WHERE tenant_id=:t AND asin=:a",
                               t=app.state.tenant_id, a=asin.upper())
     if not row:
         raise HTTPException(404, f"ASIN {asin} is not registered for {s.TENANT_BRAND}")
@@ -350,11 +350,14 @@ async def approve_rewrite(rewrite_id: UUID, body: ApproveBody):
 # Nothing reaches the live listing without POST /listing-changes/{id}/approve naming a person and
 # repeating the ASIN. The live patch sends exactly the patches Amazon validated in the preview.
 
-def _pusher():
+async def _pusher(asin_row: dict | None = None, marketplace_id: str | None = None):
     if s.INGEST_MODE != "sp_api":
         raise HTTPException(409, "listing push needs INGEST_MODE=sp_api")
     from app.listing_push import ListingPusher
-    return ListingPusher(s)
+    from app.sp_api_connections import load_sp_api_connection
+    mid = (asin_row or {}).get("marketplace_id") or marketplace_id or "ATVPDKIKX0DER"
+    connection = await load_sp_api_connection(app.state.engine, s, app.state.tenant_id, mid)
+    return ListingPusher(s, connection)
 
 
 async def _own_asin_row(asin: str) -> dict:
@@ -383,7 +386,7 @@ async def listing_attributes(asin: str):
     """Read-only: every attribute Amazon holds on your listing for this ASIN, as Amazon returns it."""
     row = await _own_asin_row(asin)
     try:
-        found = await _pusher().find(row["asin"])
+        found = await (await _pusher(row)).find(row["asin"])
     except LookupError as e:
         raise HTTPException(404, str(e))
     return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"],
