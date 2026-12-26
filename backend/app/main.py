@@ -87,7 +87,6 @@ async def protect_mcp_endpoint(request, call_next):
     return await call_next(request)
 
 
-app.mount("/mcp", mcp_server.streamable_http_app(streamable_http_path="/"))
 
 class SPAPIConnectionInput(BaseModel):
     seller_id: str = Field(min_length=3, max_length=64)
@@ -867,3 +866,6 @@ async def readback_listing_change(change_id: UUID):
                                         WHERE change_id=:c RETURNING change_id, status, verified_at, readback""",
                                r=json.dumps(rb), st="verified" if rb["all_match"] else "mismatch",
                                ok=rb["all_match"], c=change_id)
+
+# Register last so the MCP sub-application cannot shadow ordinary API routes.
+app.mount("/", mcp_server.streamable_http_app())
