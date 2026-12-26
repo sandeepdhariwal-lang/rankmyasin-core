@@ -64,10 +64,12 @@ def decrypt_refresh_token(ciphertext: str, settings, tenant_id: UUID, marketplac
 async def load_sp_api_connection(engine, settings, tenant_id: UUID, marketplace_id: str) -> SPAPIConnection:
     async with engine.begin() as conn:
         row = (await conn.execute(text("""
-            SELECT marketplace_code, marketplace_id, region, seller_id, refresh_token_ciphertext
+            SELECT marketplace_code, marketplace_id, region, seller_id, refresh_token_ciphertext, status
             FROM public.sp_api_connections
-            WHERE tenant_id = :tenant_id AND marketplace_id = :marketplace_id AND status = 'active'
+            WHERE tenant_id = :tenant_id AND marketplace_id = :marketplace_id
         """), {"tenant_id": tenant_id, "marketplace_id": marketplace_id})).mappings().first()
+    if row and row["status"] != "active":
+        raise LookupError(f"SP-API connection for marketplace {marketplace_id} is {row['status']}")
     if row:
         token = decrypt_refresh_token(row["refresh_token_ciphertext"], settings, tenant_id, marketplace_id)
         return SPAPIConnection(row["marketplace_code"], row["marketplace_id"], row["region"],
