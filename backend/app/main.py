@@ -89,6 +89,37 @@ async def protect_mcp_endpoint(request, call_next):
 
 app.mount("/mcp", mcp_server.streamable_http_app(streamable_http_path="/"))
 
+class SPAPIConnectionInput(BaseModel):
+    seller_id: str = Field(min_length=3, max_length=64)
+    refresh_token: str = Field(min_length=20, max_length=4096)
+
+
+@app.put("/sp-api/connections/{marketplace}", dependencies=[Depends(require_token)])
+async def save_sp_api_connection(marketplace: Literal["US", "UK", "DE", "AU"],
+                                 body: SPAPIConnectionInput):
+    """Admin-only setup for one marketplace. The refresh token is encrypted before persistence."""
+    from app.sp_api_connections import MARKETPLACE_CONFIG, encrypt_refresh_token
+    marketplace_id, region = MARKETPLACE_CONFIG[marketplace]
+    encrypted = encrypt_refresh_token(body.refresh_token, s, app.state.tenant_id, marketplace_id)
+    async with app.state.engine.begin() as conn:
+        await conn.execute(text("""
+            INSERT INTO public.sp_api_connections
+                (tenant_id, marketplace_id, marketplace_code, region, seller_id, refresh_token_ciphertext, status)
+            VALUES (:tenant_id, :marketplace_id, :marketplace_code, :region, :seller_id, :ciphertext, 'active')
+            ON CONFLICT (tenant_id, marketplace_id) DO UPDATE SET
+                marketplace_code = EXCLUDED.marketplace_code,
+                region = EXCLUDED.region,
+                seller_id = EXCLUDED.seller_id,
+                refresh_token_ciphertext = EXCLUDED.refresh_token_ciphertext,
+                status = 'active',
+                updated_at = now(),
+                authorized_at = now()
+        """), {"tenant_id": app.state.tenant_id, "marketplace_id": marketplace_id,
+               "marketplace_code": marketplace, "region": region, "seller_id": body.seller_id,
+               "ciphertext": encrypted})
+    return {"marketplace": marketplace, "marketplace_id": marketplace_id, "status": "active",
+            "seller_id": body.seller_id, "token_stored": True}
+
 
 # Register the specific /track/groups routes before /track/{asin}; otherwise
 # the generic ASIN route captures "groups" and returns "tracked ASIN not found".
