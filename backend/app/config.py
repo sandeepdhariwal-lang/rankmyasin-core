@@ -115,6 +115,10 @@ class Settings(BaseSettings):
         return all([self.SP_API_CLIENT_ID, self.SP_API_CLIENT_SECRET, self.SP_API_REFRESH_TOKEN,
                     self.SP_API_SELLER_ID])
 
+    @property
+    def sp_api_app_ready(self) -> bool:
+        return bool(self.SP_API_CLIENT_ID and self.SP_API_CLIENT_SECRET)
+
     def sp_api_credentials_present(self) -> list[str]:
         return [name for name in SP_API_CREDENTIAL_VARS
                 if (v := getattr(self, name)) is not None and v.get_secret_value().strip()]
@@ -143,9 +147,11 @@ def check_settings(s: Settings) -> None:
         return
     if s.LLM_MODE == "live" and not s.GEMINI_API_KEY:
         raise RuntimeError("LLM_MODE=live requires GEMINI_API_KEY")
-    if s.INGEST_MODE == "sp_api" and not s.sp_api_ready:
-        raise RuntimeError("INGEST_MODE=sp_api requires SP_API_CLIENT_ID, SP_API_CLIENT_SECRET, "
-                           "SP_API_REFRESH_TOKEN and SP_API_SELLER_ID")
+    if s.INGEST_MODE == "sp_api" and not s.sp_api_app_ready:
+        raise RuntimeError("INGEST_MODE=sp_api requires SP_API_CLIENT_ID and SP_API_CLIENT_SECRET")
+    if s.INGEST_MODE == "sp_api" and not s.sp_api_ready and not s.SP_API_TOKEN_ENCRYPTION_KEY:
+        raise RuntimeError("INGEST_MODE=sp_api requires either the legacy US credentials or "
+                           "SP_API_TOKEN_ENCRYPTION_KEY for marketplace connections")
     if s.ENVIRONMENT == "production" and not s.API_TOKEN:
         raise RuntimeError("ENVIRONMENT=production requires API_TOKEN")
 
