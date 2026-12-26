@@ -155,15 +155,24 @@ def facts_text(facts: dict) -> str:
 class CatalogClient:
     """Thin, rate-limit-aware wrapper. All methods are sync; call them via asyncio.to_thread."""
 
-    def __init__(self, settings, marketplace_id: str | None = None):
+    def __init__(self, settings, marketplace_id: str | None = None, connection=None):
         from sp_api.base import Marketplaces
-        self.credentials = dict(
-            refresh_token=settings.SP_API_REFRESH_TOKEN.get_secret_value(),
-            lwa_app_id=settings.SP_API_CLIENT_ID.get_secret_value(),
-            lwa_client_secret=settings.SP_API_CLIENT_SECRET.get_secret_value(),
-        )
-        self.marketplace_id = marketplace_id or settings.MARKETPLACE_ID
-        self.marketplace = next(m for m in Marketplaces if m.marketplace_id == self.marketplace_id)
+        if connection is None:
+            if not settings.sp_api_ready:
+                raise RuntimeError("an active tenant SP-API connection is required")
+            refresh_token = settings.SP_API_REFRESH_TOKEN.get_secret_value()
+            self.marketplace_id = marketplace_id or settings.MARKETPLACE_ID
+            self.seller_id = settings.SP_API_SELLER_ID.get_secret_value()
+            from app.sp_api_connections import MARKETPLACE_CONFIG
+            code = next((k for k, (mid, _) in MARKETPLACE_CONFIG.items() if mid == self.marketplace_id), None)
+        else:
+            refresh_token, self.marketplace_id = connection.refresh_token, connection.marketplace_id
+            self.seller_id, code = connection.seller_id, connection.marketplace_code
+        if not code:
+            raise ValueError(f"unsupported SP-API marketplace {self.marketplace_id}")
+        self.credentials = dict(refresh_token=refresh_token, lwa_app_id=settings.SP_API_CLIENT_ID.get_secret_value(),
+                                 lwa_client_secret=settings.SP_API_CLIENT_SECRET.get_secret_value())
+        self.marketplace = getattr(Marketplaces, code)
         self.calls = 0
         self._last = 0.0
 
