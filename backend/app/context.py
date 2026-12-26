@@ -25,6 +25,7 @@ class RunContext:
     tenant_id: UUID
     asin_id: UUID
     asin: str
+    marketplace_id: str = "ATVPDKIKX0DER"
     run_id: UUID
     run_mode: str
     snapshot_id: UUID | None = None
