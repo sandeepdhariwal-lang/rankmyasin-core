@@ -29,15 +29,13 @@ def _vals(attr: list[dict] | None) -> list[Any]:
 
 
 class CatalogProbe:
-    def __init__(self, settings):
+    def __init__(self, settings, connection):
         from sp_api.base import Marketplaces
-        self.credentials = dict(
-            refresh_token=settings.SP_API_REFRESH_TOKEN.get_secret_value(),
-            lwa_app_id=settings.SP_API_CLIENT_ID.get_secret_value(),
-            lwa_client_secret=settings.SP_API_CLIENT_SECRET.get_secret_value(),
-        )
-        self.marketplace = Marketplaces.US
-        self.marketplace_id = settings.MARKETPLACE_ID
+        self.credentials = dict(refresh_token=connection.refresh_token,
+                                lwa_app_id=settings.SP_API_CLIENT_ID.get_secret_value(),
+                                lwa_client_secret=settings.SP_API_CLIENT_SECRET.get_secret_value())
+        self.marketplace = getattr(Marketplaces, connection.marketplace_code)
+        self.marketplace_id = connection.marketplace_id
         self.calls = 0
 
     def _api(self):
