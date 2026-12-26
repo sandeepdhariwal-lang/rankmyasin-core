@@ -13,3 +13,4 @@ python-amazon-sp-api==2.1.50
 tenacity==9.1.4
 # optional: enables the LightGBM path in Layer 4A when RANKFORMER_MODEL_PATH is set
 # lightgbm==4.6.0
+mcp>=1.30,<2

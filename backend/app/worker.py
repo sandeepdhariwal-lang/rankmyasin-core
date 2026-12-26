@@ -146,12 +146,13 @@ def learning_loop_all() -> list[str]:
     return asins
 
 
-async def _backfill_week(asins: list[str], week_start: str) -> dict:
+async def _backfill_week(asins: list[str], week_start: str, marketplace_id: str) -> dict:
     """Load one Sunday-Saturday week of SQP (for the given ASINs) and Sales & Traffic. Read-only on Amazon."""
     from datetime import date, timedelta
     from types import SimpleNamespace
 
     from app.layers.layer1_ingest import SPAPIClient, _upsert_sqp, _upsert_traffic
+    from app.sp_api_connections import load_sp_api_connection
     start = date.fromisoformat(week_start)
     if start.weekday() != 6:
         raise ValueError(f"{week_start} is not a Sunday")
@@ -161,9 +162,10 @@ async def _backfill_week(asins: list[str], week_start: str) -> dict:
         async with engine.begin() as conn:
             t = (await fetch_all(conn, "SELECT tenant_id FROM public.tenants WHERE brand_name=:b", b=s.TENANT_BRAND))[0]
         counts: dict[str, int] = {}
-        ctx = SimpleNamespace(engine=engine, tenant_id=t["tenant_id"],
+        ctx = SimpleNamespace(engine=engine, tenant_id=t["tenant_id"], marketplace_id=marketplace_id,
                               bump=lambda table, n: counts.__setitem__(table, counts.get(table, 0) + n))
-        client = SPAPIClient(s)
+        connection = await load_sp_api_connection(engine, s, t["tenant_id"], marketplace_id)
+        client = SPAPIClient(s, connection)
         sqp = await client.sqp_week(asins, week)
         await _upsert_sqp(ctx, sqp)
         await _upsert_traffic(ctx, await client.sales_traffic_week(week))
@@ -185,5 +187,5 @@ def _throttled() -> tuple[type[BaseException], ...]:
 @celery_app.task(name="intentgraph.backfill_week", soft_time_limit=3300, time_limit=3600,
                  autoretry_for=(ConnectionError, TimeoutError, *_throttled()), retry_backoff=120,
                  retry_backoff_max=900, retry_jitter=True, max_retries=6)
-def backfill_week(asins: list[str], week_start: str) -> dict:
-    return asyncio.run(_backfill_week(asins, week_start))
+def backfill_week(asins: list[str], week_start: str, marketplace_id: str) -> dict:
+    return asyncio.run(_backfill_week(asins, week_start, marketplace_id))

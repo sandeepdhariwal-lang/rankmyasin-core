@@ -5,11 +5,13 @@ import json
 from datetime import datetime, timedelta
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, AsyncExitStack
+import hmac
 from typing import Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from redis.asyncio import Redis
@@ -21,6 +23,7 @@ from app.config import get_settings
 from app.db import fetch_all, fetch_one, insert, make_engine
 from app.push_gates import Claim, FactLine, fact_sheet_hash, push_gates, truth_gate
 from app.finops import warn_unpriced
+from app.mcp_api import configure_runtime, mcp_server
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -50,6 +53,7 @@ async def lifespan(app: FastAPI):
     if not t:
         raise RuntimeError(f"tenant {s.TENANT_BRAND!r} not found; run sql/002_seed_hippotoys.sql")
     app.state.tenant_id = t["tenant_id"]
+    configure_runtime(app.state.engine, app.state.tenant_id)
     warn_unpriced(s)
     if s.crawler_configured and s.sp_api_credentials_present():
         # D-016: crawler credentials and jobs belong on the separate tracker service
@@ -57,14 +61,63 @@ async def lifespan(app: FastAPI):
         logging.getLogger("app.main").error(
             "CRAWLBASE_TOKEN is set alongside SP-API credentials in this service. Move CRAWLBASE_TOKEN "
             "(and CRAWLBASE_JAVASCRIPT_TOKEN) to the tracker service; see README 'Rank tracker service'.")
-    yield
+    async with AsyncExitStack() as stack:
+        await stack.enter_async_context(mcp_server.session_manager.run())
+        yield
     await app.state.redis.aclose()
     await app.state.engine.dispose()
 
 
 app = FastAPI(title="IntentGraph AI (RankMyASIN)", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=s.CORS_ORIGINS, allow_credentials=True,
-                   allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+                   allow_methods=["GET", "POST", "PUT", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
+
+@app.middleware("http")
+async def protect_mcp_endpoint(request, call_next):
+    """Require a dedicated MCP bearer secret; never accept API_TOKEN or tracker tokens."""
+    if request.url.path == "/mcp" or request.url.path.startswith("/mcp/"):
+        expected = s.MCP_API_TOKEN.get_secret_value().strip() if s.MCP_API_TOKEN else ""
+        header = request.headers.get("authorization", "")
+        supplied = header[7:].strip() if header.lower().startswith("bearer ") else ""
+        if s.SERVICE_ROLE == "tracker" or not expected:
+            return JSONResponse({"detail": "MCP endpoint is not enabled"}, status_code=404)
+        if not supplied or not hmac.compare_digest(supplied.encode(), expected.encode()):
+            return JSONResponse({"detail": "invalid or missing MCP bearer token"}, status_code=401,
+                                headers={"WWW-Authenticate": "Bearer"})
+    return await call_next(request)
+
+
+
+class SPAPIConnectionInput(BaseModel):
+    seller_id: str = Field(min_length=3, max_length=64)
+    refresh_token: str = Field(min_length=20, max_length=4096)
+
+
+@app.put("/sp-api/connections/{marketplace}", dependencies=[Depends(require_token)])
+async def save_sp_api_connection(marketplace: Literal["US", "UK", "DE", "AU"],
+                                 body: SPAPIConnectionInput):
+    """Admin-only setup for one marketplace. The refresh token is encrypted before persistence."""
+    from app.sp_api_connections import MARKETPLACE_CONFIG, encrypt_refresh_token
+    marketplace_id, region = MARKETPLACE_CONFIG[marketplace]
+    encrypted = encrypt_refresh_token(body.refresh_token, s, app.state.tenant_id, marketplace_id)
+    async with app.state.engine.begin() as conn:
+        await conn.execute(text("""
+            INSERT INTO public.sp_api_connections
+                (tenant_id, marketplace_id, marketplace_code, region, seller_id, refresh_token_ciphertext, status)
+            VALUES (:tenant_id, :marketplace_id, :marketplace_code, :region, :seller_id, :ciphertext, 'active')
+            ON CONFLICT (tenant_id, marketplace_id) DO UPDATE SET
+                marketplace_code = EXCLUDED.marketplace_code,
+                region = EXCLUDED.region,
+                seller_id = EXCLUDED.seller_id,
+                refresh_token_ciphertext = EXCLUDED.refresh_token_ciphertext,
+                status = 'active',
+                updated_at = now(),
+                authorized_at = now()
+        """), {"tenant_id": app.state.tenant_id, "marketplace_id": marketplace_id,
+               "marketplace_code": marketplace, "region": region, "seller_id": body.seller_id,
+               "ciphertext": encrypted})
+    return {"marketplace": marketplace, "marketplace_id": marketplace_id, "status": "active",
+            "seller_id": body.seller_id, "token_stored": True}
 
 
 # Register the specific /track/groups routes before /track/{asin}; otherwise
@@ -86,7 +139,7 @@ app.include_router(ads_search_terms_router)
 
 async def _asin_row(asin: str) -> dict:
     async with app.state.engine.begin() as conn:
-        row = await fetch_one(conn, "SELECT asin_id, asin FROM public.asins WHERE tenant_id=:t AND asin=:a",
+        row = await fetch_one(conn, "SELECT asin_id, asin, marketplace_id FROM public.asins WHERE tenant_id=:t AND asin=:a",
                               t=app.state.tenant_id, a=asin.upper())
     if not row:
         raise HTTPException(404, f"ASIN {asin} is not registered for {s.TENANT_BRAND}")
@@ -259,14 +312,18 @@ async def get_free(report_id: UUID):
 
 @app.get("/catalog/probe", dependencies=[Depends(require_token)])
 async def catalog_probe(asins: str = Query(..., description="comma-separated ASINs, max 10"),
+                        marketplace: Literal["US", "UK", "DE", "AU"] = "US",
                         keywords: str | None = Query(None, description="optional: find top competitor ASINs"),
                         limit: int = Query(5, ge=1, le=10)):
     """Read-only test: what the Catalog Items API returns for ANY ASIN (free-tier data source)."""
     if s.INGEST_MODE != "sp_api":
         raise HTTPException(409, "catalog probe needs INGEST_MODE=sp_api")
     lst = [a.strip().upper() for a in asins.split(",") if a.strip()][:10]
+    from app.sp_api_connections import MARKETPLACE_CONFIG, load_sp_api_connection
     from app.layers.catalog_probe import CatalogProbe
-    return await CatalogProbe(s).run(lst, keywords, limit)
+    marketplace_id, _ = MARKETPLACE_CONFIG[marketplace]
+    connection = await load_sp_api_connection(app.state.engine, s, app.state.tenant_id, marketplace_id)
+    return await CatalogProbe(s, connection).run(lst, keywords, limit)
 
 
 class ApproveBody(BaseModel):
@@ -293,11 +350,14 @@ async def approve_rewrite(rewrite_id: UUID, body: ApproveBody):
 # Nothing reaches the live listing without POST /listing-changes/{id}/approve naming a person and
 # repeating the ASIN. The live patch sends exactly the patches Amazon validated in the preview.
 
-def _pusher():
+async def _pusher(asin_row: dict | None = None, marketplace_id: str | None = None):
     if s.INGEST_MODE != "sp_api":
         raise HTTPException(409, "listing push needs INGEST_MODE=sp_api")
     from app.listing_push import ListingPusher
-    return ListingPusher(s)
+    from app.sp_api_connections import load_sp_api_connection
+    mid = (asin_row or {}).get("marketplace_id") or marketplace_id or "ATVPDKIKX0DER"
+    connection = await load_sp_api_connection(app.state.engine, s, app.state.tenant_id, mid)
+    return ListingPusher(s, connection)
 
 
 async def _own_asin_row(asin: str) -> dict:
@@ -314,7 +374,7 @@ async def live_listing(asin: str):
     """Read-only: the editable fields as Amazon holds them now, with SKU and product type."""
     row = await _own_asin_row(asin)
     try:
-        found = await _pusher().find(row["asin"])
+        found = await (await _pusher(row)).find(row["asin"])
     except LookupError as e:
         raise HTTPException(404, str(e))
     return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"],
@@ -326,7 +386,7 @@ async def listing_attributes(asin: str):
     """Read-only: every attribute Amazon holds on your listing for this ASIN, as Amazon returns it."""
     row = await _own_asin_row(asin)
     try:
-        found = await _pusher().find(row["asin"])
+        found = await (await _pusher(row)).find(row["asin"])
     except LookupError as e:
         raise HTTPException(404, str(e))
     return {"asin": row["asin"], "sku": found["sku"], "product_type": found["product_type"],
@@ -335,10 +395,11 @@ async def listing_attributes(asin: str):
 
 @app.get("/product-types/{product_type}/definition", dependencies=[Depends(require_token)])
 async def product_type_definition(product_type: str,
+                                  marketplace_id: str = Query("ATVPDKIKX0DER"),
                                   requirements: Literal["LISTING", "LISTING_PRODUCT_ONLY", "LISTING_OFFER_ONLY"] = "LISTING"):
     """Read-only: Amazon's attribute definitions (JSON Schema) for a product type, e.g. TEETHER."""
     from app.listing_push import product_type_definition as ptd
-    return await ptd(_pusher(), product_type.upper(), requirements)
+    return await ptd(await _pusher(marketplace_id=marketplace_id), product_type.upper(), requirements)
 
 
 class ListingChangeBody(BaseModel):
@@ -366,7 +427,7 @@ async def check_listing_change(asin: str, body: ListingCheckBody):
     from app.listing_push import build_attribute_patches, build_patches, changed_fields, diff, validate_proposed
     problems = [p for p in validate_proposed(body.proposed) if p != "nothing to change"] if body.proposed else []
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
     except LookupError as e:
@@ -423,7 +484,7 @@ async def preview_listing_change(asin: str, body: ListingChangeBody):
     if problems:
         raise HTTPException(422, problems)
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
     except LookupError as e:
@@ -520,7 +581,7 @@ async def approve_listing_change(change_id: UUID, body: PushApproveBody):
 
     from app.listing_push import changed_fields, has_errors
     async with app.state.engine.begin() as conn:
-        ch = await fetch_one(conn, """SELECT c.*, a.asin FROM public.listing_changes c JOIN public.asins a USING (asin_id)
+        ch = await fetch_one(conn, """SELECT c.*, a.asin, a.marketplace_id FROM public.listing_changes c JOIN public.asins a USING (asin_id)
                                       WHERE c.change_id=:c AND c.tenant_id=:t FOR UPDATE""",
                              c=change_id, t=app.state.tenant_id)
         if not ch:
@@ -541,7 +602,7 @@ async def approve_listing_change(change_id: UUID, body: PushApproveBody):
             blocks.append("TRUTH: the fact sheet changed since this change was proposed; propose it again")
         if blocks:
             raise HTTPException(409, {"blocks": blocks})
-        pusher = _pusher()
+        pusher = await _pusher({"marketplace_id": ch["marketplace_id"]})
         found = await pusher.find(ch["asin"])
         if found["sku"] != ch["sku"]:
             raise HTTPException(409, "the listing's SKU changed since the preview; preview again")
@@ -664,7 +725,7 @@ async def create_intentgraph_run(asin: str):
     from app.intentgraph_run import ENGINE_RELEASE, build_run
     from app.listing_push import product_type_definition as ptd
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
     except LookupError as e:
@@ -732,7 +793,7 @@ async def gold_eval(asin: str):
     """Label the gold queries with the engine on the live listing and report agreement. Read-only on Amazon."""
     from app.gold_eval import run_gold_eval
     row = await _own_asin_row(asin)
-    pusher = _pusher()
+    pusher = await _pusher(row)
     try:
         found = await pusher.find(row["asin"])
         return await run_gold_eval(app.state.engine, app.state.redis, row["asin"], found)
@@ -771,13 +832,20 @@ async def sqp_backfill(body: BackfillBody):
     from app.worker import backfill_week
     if s.INGEST_MODE != "sp_api":
         raise HTTPException(409, "backfill needs INGEST_MODE=sp_api")
-    asins = sorted({a.strip().upper() for a in body.asins})
-    for a in asins:
-        await _own_asin_row(a)
+    grouped: dict[str, list[str]] = {}
+    for a in sorted({a.strip().upper() for a in body.asins}):
+        row = await _own_asin_row(a)
+        grouped.setdefault(row["marketplace_id"], []).append(a)
     newest, _ = last_full_week()
     weeks = [(newest - timedelta(days=7 * i)).isoformat() for i in range(body.skip_weeks, body.skip_weeks + body.weeks)]
-    tasks = {w: backfill_week.apply_async((asins, w), countdown=i * body.spacing_s).id for i, w in enumerate(weeks)}
-    return {"asins": asins, "weeks": weeks, "tasks": tasks}
+    tasks = {}
+    index = 0
+    for marketplace_id, market_asins in grouped.items():
+        for week in weeks:
+            tasks[f"{marketplace_id}:{week}"] = backfill_week.apply_async(
+                (market_asins, week, marketplace_id), countdown=index * body.spacing_s).id
+            index += 1
+    return {"asins_by_marketplace": grouped, "weeks": weeks, "tasks": tasks}
 
 
 @app.get("/ops/tasks/{task_id}", dependencies=[Depends(require_token)])
@@ -793,18 +861,19 @@ async def readback_listing_change(change_id: UUID):
     """Re-read the live listing and record whether every proposed field now matches."""
     from app.listing_push import compare_attribute_readback, compare_readback
     async with app.state.engine.begin() as conn:
-        ch = await fetch_one(conn, """SELECT c.change_id, c.status, c.proposed, a.asin FROM public.listing_changes c
+        ch = await fetch_one(conn, """SELECT c.change_id, c.status, c.proposed, a.asin, a.marketplace_id FROM public.listing_changes c
                                       JOIN public.asins a USING (asin_id) WHERE c.change_id=:c AND c.tenant_id=:t""",
                              c=change_id, t=app.state.tenant_id)
     if not ch:
         raise HTTPException(404, "change not found")
     if ch["status"] not in ("submitted", "verified", "mismatch"):
         raise HTTPException(409, f"change is {ch['status']}; nothing was pushed")
-    found = await _pusher().find(ch["asin"])
+    pusher = await _pusher({"marketplace_id": ch["marketplace_id"]})
+    found = await pusher.find(ch["asin"])
     text_fields = {k: v for k, v in ch["proposed"].items() if k != "_attributes"}
     rb = compare_readback(text_fields, found["current"])
     if ch["proposed"].get("_attributes"):
-        mp = _pusher().marketplace_id
+        mp = pusher.marketplace_id
         rb["fields"].update(compare_attribute_readback(ch["proposed"]["_attributes"], found["attributes"], mp))
         rb["all_match"] = all(f["matches"] for f in rb["fields"].values())
     async with app.state.engine.begin() as conn:
@@ -813,3 +882,6 @@ async def readback_listing_change(change_id: UUID):
                                         WHERE change_id=:c RETURNING change_id, status, verified_at, readback""",
                                r=json.dumps(rb), st="verified" if rb["all_match"] else "mismatch",
                                ok=rb["all_match"], c=change_id)
+
+# Register last so the MCP sub-application cannot shadow ordinary API routes.
+app.mount("/", mcp_server.streamable_http_app())

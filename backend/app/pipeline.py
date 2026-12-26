@@ -71,7 +71,7 @@ async def run_full_asin_pipeline(engine: AsyncEngine, redis: Redis, asin_id: UUI
         raise ValueError(f"run_mode must be one of {RUN_MODES}")
     s = get_settings()
     async with engine.begin() as conn:
-        a = await fetch_one(conn, "SELECT asin_id, tenant_id, asin FROM public.asins WHERE asin_id = :a",
+        a = await fetch_one(conn, "SELECT asin_id, tenant_id, asin, marketplace_id FROM public.asins WHERE asin_id = :a",
                             a=str(asin_id))
         if not a:
             raise LookupError(f"asin_id {asin_id} not found")
@@ -80,7 +80,7 @@ async def run_full_asin_pipeline(engine: AsyncEngine, redis: Redis, asin_id: UUI
                                                       "triggered_by": triggered_by}, returning="run_id")
     ledger = FinOpsLedger(engine, run_id, a["tenant_id"], budget_usd=budget_usd)
     ctx = RunContext(engine=engine, settings=s, redis=redis, ledger=ledger, llm=LLMGateway(ledger),
-                     tenant_id=a["tenant_id"], asin_id=a["asin_id"], asin=a["asin"], run_id=run_id,
+                     tenant_id=a["tenant_id"], asin_id=a["asin_id"], asin=a["asin"], marketplace_id=a["marketplace_id"], run_id=run_id,
                      run_mode=run_mode)
     timings: dict[str, int] = {}
     current = "1A"

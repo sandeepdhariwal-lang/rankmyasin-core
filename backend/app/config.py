@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     SP_API_CLIENT_SECRET: SecretStr | None = None
     SP_API_REFRESH_TOKEN: SecretStr | None = None
     SP_API_SELLER_ID: SecretStr | None = None
+    SP_API_TOKEN_ENCRYPTION_KEY: SecretStr | None = None  # base64url-encoded AES-256-GCM key
     MARKETPLACE_ID: str = "ATVPDKIKX0DER"
 
     # --- Amazon Ads API (separate LWA app from SP-API) ---
@@ -47,6 +48,7 @@ class Settings(BaseSettings):
     # --- tenancy / API ---
     TENANT_BRAND: str = "HippoToys"
     API_TOKEN: SecretStr | None = None
+    MCP_API_TOKEN: SecretStr | None = None  # dedicated bearer secret for read-only MCP only
     CORE_GATEWAY_TOKEN: SecretStr | None = None
     CRAWLBASE_TOKEN: SecretStr | None = None
     ENVIRONMENT: Literal["development", "production"] = "development"
@@ -113,6 +115,10 @@ class Settings(BaseSettings):
         return all([self.SP_API_CLIENT_ID, self.SP_API_CLIENT_SECRET, self.SP_API_REFRESH_TOKEN,
                     self.SP_API_SELLER_ID])
 
+    @property
+    def sp_api_app_ready(self) -> bool:
+        return bool(self.SP_API_CLIENT_ID and self.SP_API_CLIENT_SECRET)
+
     def sp_api_credentials_present(self) -> list[str]:
         return [name for name in SP_API_CREDENTIAL_VARS
                 if (v := getattr(self, name)) is not None and v.get_secret_value().strip()]
@@ -131,8 +137,10 @@ def check_settings(s: Settings) -> None:
     if s.SERVICE_ROLE == "tracker":
         present = s.sp_api_credentials_present() + [
             name for name in SP_API_LIBRARY_ENV_VARS if os.environ.get(name, "").strip()]
+        present += [name for name in ("SP_API_TOKEN_ENCRYPTION_KEY", "MCP_API_TOKEN")
+                    if getattr(s, name) is not None and getattr(s, name).get_secret_value().strip()]
         if present:
-            raise RuntimeError("SERVICE_ROLE=tracker must not have SP-API credentials (D-016); "
+            raise RuntimeError("SERVICE_ROLE=tracker must not have SP-API credentials or web-only secrets (D-016); "
                                "remove these variables from the tracker service: " + ", ".join(present))
         if s.INGEST_MODE == "sp_api":
             raise RuntimeError("SERVICE_ROLE=tracker cannot use INGEST_MODE=sp_api (D-016)")
@@ -141,9 +149,11 @@ def check_settings(s: Settings) -> None:
         return
     if s.LLM_MODE == "live" and not s.GEMINI_API_KEY:
         raise RuntimeError("LLM_MODE=live requires GEMINI_API_KEY")
-    if s.INGEST_MODE == "sp_api" and not s.sp_api_ready:
-        raise RuntimeError("INGEST_MODE=sp_api requires SP_API_CLIENT_ID, SP_API_CLIENT_SECRET, "
-                           "SP_API_REFRESH_TOKEN and SP_API_SELLER_ID")
+    if s.INGEST_MODE == "sp_api" and not s.sp_api_app_ready:
+        raise RuntimeError("INGEST_MODE=sp_api requires SP_API_CLIENT_ID and SP_API_CLIENT_SECRET")
+    if s.INGEST_MODE == "sp_api" and not s.sp_api_ready and not s.SP_API_TOKEN_ENCRYPTION_KEY:
+        raise RuntimeError("INGEST_MODE=sp_api requires either the legacy US credentials or "
+                           "SP_API_TOKEN_ENCRYPTION_KEY for marketplace connections")
     if s.ENVIRONMENT == "production" and not s.API_TOKEN:
         raise RuntimeError("ENVIRONMENT=production requires API_TOKEN")
 

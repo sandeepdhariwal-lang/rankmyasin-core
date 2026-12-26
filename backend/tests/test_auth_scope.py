@@ -187,3 +187,13 @@ def test_tracker_app_refuses_to_start_with_sp_api_credentials():
                        env=_tracker_env(SP_API_CLIENT_SECRET="leak"), capture_output=True, text=True, timeout=60)
     assert r.returncode != 0
     assert "SP_API_CLIENT_SECRET" in r.stderr
+
+
+
+@pytest.mark.parametrize("name", ["SP_API_TOKEN_ENCRYPTION_KEY", "MCP_API_TOKEN"])
+def test_tracker_settings_refuse_web_only_secrets(name):
+    with pytest.raises(RuntimeError, match=name):
+        check_settings(_settings(
+            SERVICE_ROLE="tracker",
+            **{name: SecretStr("test-only-secret")},
+        ))

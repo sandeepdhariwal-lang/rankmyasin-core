@@ -174,9 +174,9 @@ def compare_readback(proposed: dict, current: dict) -> dict:
 
 class ListingPusher:
     """Thin wrapper over python-amazon-sp-api's ListingsItems, run in a thread (the library is sync)."""
-    def __init__(self, settings):
+    def __init__(self, settings, connection=None):
         from app.layers.layer1_ingest import SPAPIClient
-        c = SPAPIClient(settings)
+        c = SPAPIClient(settings, connection)
         self.credentials, self.marketplace = c.credentials, c.marketplace
         self.marketplace_id, self.seller_id = c.marketplace_id, c.seller_id
 

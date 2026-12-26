@@ -27,6 +27,7 @@ class RunContext:
     asin: str
     run_id: UUID
     run_mode: str
+    marketplace_id: str = "ATVPDKIKX0DER"
     snapshot_id: UUID | None = None
     pdp: dict[str, Any] = field(default_factory=dict)
     # cross-layer working state
