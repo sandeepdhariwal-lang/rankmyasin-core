@@ -108,9 +108,9 @@ async def get_sales_traffic_summary(
             FROM public.sp_api_traffic_weekly t
             JOIN public.asins a ON a.asin_id = t.asin_id
             WHERE t.tenant_id = :tenant_id AND a.marketplace_id = :marketplace_id
-              AND (:start_date IS NULL OR t.week_start_date >= :start_date)
-              AND (:end_date IS NULL OR t.week_start_date <= :end_date)
-              AND (:asin IS NULL OR a.asin = :asin)
+              AND (CAST(:start_date AS date) IS NULL OR t.week_start_date >= CAST(:start_date AS date))
+              AND (CAST(:end_date AS date) IS NULL OR t.week_start_date <= CAST(:end_date AS date))
+              AND (CAST(:asin AS text) IS NULL OR a.asin = CAST(:asin AS text))
             GROUP BY a.asin, t.week_start_date
             ORDER BY t.week_start_date DESC, a.asin
             LIMIT 500
@@ -145,7 +145,7 @@ async def get_search_query_performance(
             JOIN public.asins a ON a.asin_id = q.asin_id
             WHERE q.tenant_id = :tenant_id AND a.marketplace_id = :marketplace_id
               AND (:asin IS NULL OR a.asin = :asin)
-              AND (:week IS NULL OR q.week_start_date = :week)
+              AND (CAST(:week AS date) IS NULL OR q.week_start_date = CAST(:week AS date))
             ORDER BY q.week_start_date DESC, q.query_volume DESC NULLS LAST
             LIMIT :limit
         """), {"tenant_id": _tenant_id, "marketplace_id": mp["marketplace_id"],
