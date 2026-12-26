@@ -44,7 +44,7 @@ async def get_marketplaces() -> dict[str, Any]:
     _ready()
     async with _engine.begin() as conn:
         result = await conn.execute(text("""
-            SELECT marketplace_code, status, seller_id, authorized_at, last_verified_at
+            SELECT marketplace_code, status, authorized_at, last_verified_at
             FROM public.sp_api_connections
             WHERE tenant_id = :tenant_id
             ORDER BY marketplace_code
