@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     SP_API_CLIENT_SECRET: SecretStr | None = None
     SP_API_REFRESH_TOKEN: SecretStr | None = None
     SP_API_SELLER_ID: SecretStr | None = None
+    SP_API_TOKEN_ENCRYPTION_KEY: SecretStr | None = None  # base64url-encoded AES-256-GCM key
     MARKETPLACE_ID: str = "ATVPDKIKX0DER"
 
     # --- Amazon Ads API (separate LWA app from SP-API) ---
