@@ -137,8 +137,10 @@ def check_settings(s: Settings) -> None:
     if s.SERVICE_ROLE == "tracker":
         present = s.sp_api_credentials_present() + [
             name for name in SP_API_LIBRARY_ENV_VARS if os.environ.get(name, "").strip()]
+        present += [name for name in ("SP_API_TOKEN_ENCRYPTION_KEY", "MCP_API_TOKEN")
+                    if getattr(s, name) is not None and getattr(s, name).get_secret_value().strip()]
         if present:
-            raise RuntimeError("SERVICE_ROLE=tracker must not have SP-API credentials (D-016); "
+            raise RuntimeError("SERVICE_ROLE=tracker must not have SP-API credentials or web-only secrets (D-016); "
                                "remove these variables from the tracker service: " + ", ".join(present))
         if s.INGEST_MODE == "sp_api":
             raise RuntimeError("SERVICE_ROLE=tracker cannot use INGEST_MODE=sp_api (D-016)")
