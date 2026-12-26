@@ -1,15 +1,9 @@
 # Multi-marketplace MCP implementation notes
 
-## Scope
-One remote Streamable HTTP MCP endpoint in the existing RankMyASIN FastAPI/Railway service. Initial tenant remains the existing HippoToys tenant. The four Claude Projects select US, UK, DE, or AU as their default marketplace, but the server always validates the marketplace against an active tenant connection. Project instructions are not an authorization boundary.
+## Goal and security model
+One remote Streamable HTTP MCP endpoint in the existing RankMyASIN FastAPI/Railway service, connected to four dedicated Claude Projects (US, UK, DE, AU). The user confirmed all four Projects will use the same RankMyASIN login/account, so the current single HippoToys tenant identity is retained. Each Project may set a default marketplace in its instructions, but project instructions are not an authorization boundary: the backend selects and validates the marketplace against the tenant's registered connection.
 
-## Existing constraints verified in the repository
-- `public.tenants` has legacy single-connection fields `sp_api_seller_id` and `sp_api_refresh_enc`.
-- `public.asins` already stores `marketplace_id` and has unique key `(tenant_id, asin, marketplace_id)`.
-- `app.config.Settings` currently loads one SP-API refresh token, seller ID, and marketplace from environment variables.
-- `SPAPIClient` currently hardcodes `Marketplaces.US`; ingestion and catalog paths instantiate it directly.
-- Ads OAuth has its own connection table, regional authorization, and AES-GCM implementation. Ads authorization is separate and must not be reused as SP-API authorization.
-- Rank Tracker is isolated from SP-API credentials by D-016. Do not add MCP or SP-API secrets to the tracker service.
+Initial MCP tools are read-only. Amazon Ads API OAuth remains separate from SP-API. Preserve tracker isolation (D-016): never configure SP-API credentials, MCP bearer secrets, or the SP-API encryption key on SERVICE_ROLE=tracker.
 
 ## Marketplace routing
 | Code | Marketplace ID | SP-API region |
@@ -19,29 +13,31 @@ One remote Streamable HTTP MCP endpoint in the existing RankMyASIN FastAPI/Railw
 | DE | A1PA6795UKMFR9 | eu |
 | AU | A39IBJ37TRP1C6 | fe |
 
-## Additive schema
-Migration `20261226010000_sp_api_marketplace_connections.sql` adds `public.sp_api_connections`. It is tenant-scoped, one active connection per marketplace, stores only application-encrypted refresh-token ciphertext, and constrains the marketplace/region mapping. Legacy tenant fields remain untouched for a safe transition.
+## Credential registry
+Migration 20261226010000_sp_api_marketplace_connections.sql adds public.sp_api_connections, tenant-scoped with one connection per marketplace. Refresh tokens are encrypted in the application with AES-256-GCM and a dedicated SP_API_TOKEN_ENCRYPTION_KEY. Tenant ID and marketplace ID are bound as associated data. Only ciphertext is persisted; tokens are never returned by the setup endpoint or MCP tools. The legacy US environment credential path remains as a transition fallback for US only.
 
-## Required implementation sequence
-1. Add SP-API-specific AES-256-GCM encryption/decryption with a dedicated `SP_API_TOKEN_ENCRYPTION_KEY`; do not reuse the Ads key or Ads AAD.
-2. Add a connection registry/service that selects by authenticated tenant + marketplace, returns only decrypted credentials internally, and never serializes tokens/ciphertext.
-3. Refactor `SPAPIClient` to accept a validated connection and marketplace enum rather than read global credentials or hardcode US. Preserve a legacy adapter during migration.
-4. Update every SP-API call site (ingestion, catalog, catalog probe, listing push, worker) so a marketplace-specific ASIN always uses its matching connection. Do not silently fall back to US.
-5. Add MCP Streamable HTTP mounted at `/mcp` with authentication bound to the existing tenant identity. Expose read-only tools first: `get_marketplaces`, `get_sales_summary`, `get_traffic_summary`, `get_search_query_performance`, `get_inventory`, `get_listing`, `get_keyword_rank`, `compare_marketplaces`.
-6. Add contract tests for marketplace routing, unauthorized marketplace rejection, token encryption, no-secret output, and regression of the existing US path.
-7. Only after tests pass, open a PR and deploy to a non-production environment. No production migration or deploy is implied by this branch.
+Authenticated setup route: PUT /sp-api/connections/{US|UK|DE|AU}, protected by the existing API_TOKEN. Request body contains seller_id and refresh_token; the response confirms storage without returning the token. The encryption key must be a base64url-encoded 32-byte key stored in Railway secrets, never committed or shared in chat. Do not reuse the Ads encryption key.
 
-## Authentication decision still required
-The user confirmed all four Claude Projects are under the same Claude account. It has not yet been independently confirmed that all four should use the same RankMyASIN login. The MCP endpoint must not infer tenant identity from a caller-supplied marketplace or project label. Bind it to a verified RankMyASIN principal/tenant before enabling data tools.
+## Implementation now present on feat/multi-marketplace-mcp
+- sp_api_connections.py: marketplace registry, AES-256-GCM encryption/decryption, tenant/marketplace-bound AAD, active connection loader, US-only legacy fallback.
+- config.py: dedicated encryption key and app-level SP-API readiness checks; tracker guard remains intact.
+- layer1_ingest.py: SPAPIClient accepts a resolved connection and chooses the SDK marketplace enum; pipeline Layer 1 resolves by the ASIN marketplace; SQP and traffic ASIN lookups are tenant + marketplace scoped.
+- catalog.py and free_report.py: catalog client and free-report path resolve the same tenant/marketplace connection.
+- catalog_probe.py and main.py: catalog probe accepts US/UK/DE/AU and resolves the registered connection.
+- listing_push.py and main.py: live listing reads, validation previews, approval pushes, product-type definitions, and readbacks use the ASIN marketplace connection. Listing lookup now returns marketplace_id with the ASIN row.
+- worker.py and main.py: SQP backfill jobs are grouped by marketplace and pass marketplace_id into the worker; the worker loads the matching tenant connection and scopes upserts by marketplace.
+- mcp_api.py: four initial read-only tools: get_marketplaces, list_asins, get_sales_traffic_summary, get_search_query_performance.
+- MCP transport is mounted at /mcp using Streamable HTTP and the FastMCP session manager lifecycle.
+- Dedicated MCP_API_TOKEN guard rejects missing/invalid bearer tokens and does not accept API_TOKEN or tracker gateway credentials. MCP is disabled on tracker service.
+- requirements.txt pins mcp>=1.30,<2. Contract tests cover marketplace mapping and encryption round-trip/AAD binding, plus basic MCP contract validation.
 
+## Remaining verification before merge/deployment
+1. Run the backend test suite and static/import checks in CI or a local environment. At the latest check, GitHub returned no workflow runs and no commit status checks for the branch head; this is not evidence that tests pass.
+2. Review marketplace-specific SQL constraints and schema assumptions against the target Supabase schema, then apply the migration only in a non-production preview database.
+3. Configure preview-only secrets and connection records for marketplaces that have been authorized. Never ask the user to paste credentials into chat.
+4. Verify the /mcp Streamable HTTP handshake and bearer rejection/acceptance against the preview service, then test each Project marketplace default and explicit marketplace boundaries.
+5. Verify end-to-end catalog, listing read/preview, SQP ingestion/backfill, and data isolation with a known ASIN in each marketplace.
+6. Only after preview verification, consider merging and a controlled deployment. No migration has been applied and no Railway deployment has been initiated by this branch work.
 
-## Current branch checkpoint (2026-12-26)
-- Added `backend/app/mcp_api.py` with four read-only tools: `get_marketplaces`, `list_asins`, `get_sales_traffic_summary`, and `get_search_query_performance`.
-- Mounted the MCP Streamable HTTP transport at `/mcp` in the existing FastAPI app.
-- Added a dedicated `MCP_API_TOKEN` setting and request guard. The endpoint rejects requests without that secret; it does not accept `API_TOKEN` or `CORE_GATEWAY_TOKEN`. It is disabled on `SERVICE_ROLE=tracker`.
-- Added marketplace mapping contract tests.
-- The SDK dependency is constrained to `mcp>=1.30,<2` to retain the v1 FastMCP API while avoiding the affected older v1 session-management releases. The official SDK's v2 is a breaking API line; a separate upgrade can be evaluated later.
-- The MCP tools read only already-ingested tenant rows. They do not yet authorize new SP-API connections, fetch live SP-API data, or make the existing ingestion pipeline marketplace-aware.
-- Automated tests and a Railway preview deployment have not yet been run. Do not deploy this branch to production until CI, migration review, and end-to-end MCP authentication have passed.
-- Four Claude Projects should use the same endpoint and same dedicated MCP bearer secret. Each Project's instructions should set its default marketplace (US, UK, DE, AU); callers may still explicitly pass a marketplace to tools, so project instructions are defaults rather than hard security boundaries.
-- Railway setup required later: configure `MCP_API_TOKEN` as a strong random secret on the web service only. Do not paste it into chat, commit it, or add it to the tracker service.
+## MCP operating model
+All four Claude Projects use the same RankMyASIN MCP endpoint and same dedicated MCP bearer secret. Each Project instruction defines its default marketplace (US, UK, DE, AU). Backend authorization is based on the existing authenticated RankMyASIN tenant plus the registered marketplace connection, not the Project name or caller-supplied label. MCP tools currently read already-ingested data; they do not trigger live Amazon report creation.
