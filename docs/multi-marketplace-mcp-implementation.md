@@ -19,7 +19,7 @@ Migration 20261226010000_sp_api_marketplace_connections.sql adds public.sp_api_c
 Authenticated setup route: PUT /sp-api/connections/{US|UK|DE|AU}, protected by the existing API_TOKEN. Request body contains seller_id and refresh_token; the response confirms storage without returning the token. The encryption key must be a base64url-encoded 32-byte key stored in Railway secrets, never committed or shared in chat. Do not reuse the Ads encryption key.
 
 ## Implementation now present on feat/multi-marketplace-mcp
-- sp_api_connections.py: marketplace registry, AES-256-GCM encryption/decryption, tenant/marketplace-bound AAD, active connection loader, US-only legacy fallback.
+- sp_api_connections.py: marketplace registry, AES-256-GCM encryption/decryption, tenant/marketplace-bound AAD, active connection loader, US-only legacy fallback. Explicitly revoked/reauthorization-required registry rows block legacy fallback, so revocation cannot silently reactivate old US credentials.
 - config.py: dedicated encryption key and app-level SP-API readiness checks; tracker guard remains intact.
 - layer1_ingest.py: SPAPIClient accepts a resolved connection and chooses the SDK marketplace enum; pipeline Layer 1 resolves by the ASIN marketplace; SQP and traffic ASIN lookups are tenant + marketplace scoped.
 - catalog.py and free_report.py: catalog client and free-report path resolve the same tenant/marketplace connection.
@@ -28,8 +28,12 @@ Authenticated setup route: PUT /sp-api/connections/{US|UK|DE|AU}, protected by t
 - worker.py and main.py: SQP backfill jobs are grouped by marketplace and pass marketplace_id into the worker; the worker loads the matching tenant connection and scopes upserts by marketplace.
 - mcp_api.py: four initial read-only tools: get_marketplaces, list_asins, get_sales_traffic_summary, get_search_query_performance.
 - MCP transport is mounted at /mcp using Streamable HTTP and the FastMCP session manager lifecycle.
-- Dedicated MCP_API_TOKEN guard rejects missing/invalid bearer tokens and does not accept API_TOKEN or tracker gateway credentials. MCP is disabled on tracker service.
+- Dedicated MCP_API_TOKEN guard rejects missing/invalid bearer tokens and does not accept API_TOKEN or tracker gateway credentials. MCP is disabled on tracker service. Startup validation also rejects MCP_API_TOKEN and SP_API_TOKEN_ENCRYPTION_KEY on SERVICE_ROLE=tracker.
 - requirements.txt pins mcp>=1.30,<2. Contract tests cover marketplace mapping and encryption round-trip/AAD binding, plus basic MCP contract validation.
+
+## Verification checkpoint (26 Dec 2026)
+- CI run 51938501023 on commit 1b7e65a3d5a6cbcabcc060f700666058bfbaf284 completed successfully: Ruff lint, backend unit tests, local Supabase migration startup, database lint, pgTAP, fixture smoke tests/evaluations, and local app post-deploy check.
+- After that successful run, the connection loader was hardened so revoked rows block the US legacy fallback, with tests added for active-vs-revoked resolution. Tracker startup validation was also hardened to reject the web-only MCP and SP-API encryption secrets. CI was triggered again for the latest commit; its result is pending at the time of this checkpoint.
 
 ## Remaining verification before merge/deployment
 1. Run the backend test suite and static/import checks in CI or a local environment. At the latest check, GitHub returned no workflow runs and no commit status checks for the branch head; this is not evidence that tests pass.
